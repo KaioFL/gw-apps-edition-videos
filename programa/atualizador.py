@@ -34,9 +34,20 @@ def pode_atualizar():
     return bool(getattr(sys, "frozen", False)) or os.environ.get("GW_ATUALIZAR_TESTE") == "1"
 
 
+def mac_com_chip_m():
+    """True em Mac com chip M, mesmo se este app for o de Intel rodando pelo Rosetta (bem mais lento e quente)."""
+    if platform.machine() == "arm64":
+        return True
+    try:
+        r = subprocess.run(["sysctl", "-n", "sysctl.proc_translated"], capture_output=True, text=True, timeout=5)
+        return r.stdout.strip() == "1"
+    except Exception:
+        return False
+
+
 def _arquivo_certo(assets):
     if sys.platform == "darwin":
-        chave = "AppleSilicon" if platform.machine() == "arm64" else "Intel"
+        chave = "AppleSilicon" if mac_com_chip_m() else "Intel"
         return next((a for a in assets if a["name"].endswith(".dmg") and chave in a["name"]), None)
     if os.name == "nt":
         return next((a for a in assets if a["name"].endswith("-Instalador-Windows.exe")), None)

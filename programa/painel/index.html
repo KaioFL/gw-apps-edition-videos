@@ -2807,5 +2807,22 @@ $('nArqs').addEventListener('drop',e=>{const r=e.target.closest('.narq');if(NARR
 $('nArqs').addEventListener('dragend',()=>{NARR=null;$('nArqs').querySelectorAll('.arrastada,.alvo').forEach(x=>x.classList.remove('arrastada','alvo'))});
 
 </script>
+<script>
+// ================= 2.5: desempenho no Mac (chip de vídeo em vez do processador)
+const _aDes24=aDesenha;aDesenha=function(){_aDes24();const c=S.chip||{};if(!c.mac)return;
+ const st=!c.ligado?'Desligado: o vídeo é comprimido pelo processador (esquenta mais).'
+  :c.funciona===true?'Funcionando: o vídeo é comprimido pelo chip de vídeo do Mac.'
+  :c.funciona===false?'Não funcionou neste Mac. O app está usando o processador, como antes.'
+  :'Testando o chip de vídeo…';
+ $('aCorpo').insertAdjacentHTML('beforeend',`
+ <section class="asec" id="aDesemp"><h3>Desempenho</h3><p>O app usa o chip de vídeo do Mac para montar os vídeos, em vez do processador. A edição esquenta bem menos, fica mais rápida e gasta menos bateria. Se o chip falhar, o app volta sozinho para o processador.</p>
+  <div class="lin"><label for="aChip">Usar o chip de vídeo do Mac</label><label class="sw"><input type="checkbox" id="aChip" ${c.ligado?'checked':''}><i></i></label></div>
+  <div class="dica">${st}</div>
+  ${c.rosetta?`<div class="dica" style="margin-top:8px;border-color:rgba(251,191,36,.4)">Este Mac tem chip M, mas a versão instalada é a de <b>Intel</b>, que roda pelo Rosetta e esquenta bem mais. Baixe e instale o arquivo <b>Mac-AppleSilicon.dmg</b> (as próximas atualizações já trazem a versão certa sozinhas).</div>`:''}</section>`)};
+$('aCorpo').addEventListener('change',async e=>{if(e.target.id!=='aChip')return;const t=e.target;t.disabled=true;
+ const r=await api('/api/chip',{ligado:t.checked});if(r.ok)S.chip=r.chip;
+ aviso(t.checked?'Certo: o chip de vídeo volta a ser usado.':'Certo: o vídeo vai ser comprimido pelo processador.');avisoSome(3500);aDesenha();
+ if(t.checked)setTimeout(async()=>{await carregar();if($('aJanela').classList.contains('on'))aDesenha()},2500)});
+</script>
 </body>
 </html>

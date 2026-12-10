@@ -67,6 +67,14 @@ jobs:
           GW_PYTHON: python
           GW_MAC_ASSINATURA: ${{ secrets.GW_MAC_ASSINATURA }}
         run: bash desktop/build_mac.sh
+      - name: Chip de vídeo (VideoToolbox) no ffmpeg do app
+        continue-on-error: true
+        run: |
+          F=desktop/recursos/bin/ffmpeg
+          "$F" -hide_banner -encoders | grep -i videotoolbox || echo "SEM videotoolbox neste ffmpeg"
+          "$F" -hide_banner -v error -f lavfi -i testsrc2=s=1080x1920:r=30:d=2 -c:v h264_videotoolbox \
+            -b:v 8000k -profile:v high -pix_fmt yuv420p -y teste_vt.mp4 && ls -la teste_vt.mp4 \
+            || echo "o chip não codificou aqui (o computador do GitHub é virtual; no Mac de verdade o app testa sozinho)"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.nome }}

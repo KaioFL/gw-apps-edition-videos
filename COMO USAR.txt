@@ -215,7 +215,17 @@ ATUALIZAÇÕES AUTOMÁTICAS
   "Versão X disponível" no menu da esquerda: clique em "Atualizar". Ele baixa, fecha, instala por
   cima e abre de novo sozinho, no Windows e no Mac. Seus vídeos, avatares e ajustes continuam.
   Também dá para procurar na hora em Configurações > Atualizações > "Procurar agora".
-  (Só funciona a partir da versão 2.2: quem está numa versão anterior instala a 2.2 uma vez.)
+  (Só funciona a partir da versão 2.3: quem está numa versão anterior instala a versão mais nova
+  uma vez, por cima, pelo instalador/.dmg. Nada se perde.)
+
+
+NO MAC: MENOS CALOR (VERSÃO 2.5)
+  O app usa o chip de vídeo do Mac para montar os vídeos, em vez do processador: a edição
+  esquenta bem menos, fica mais rápida e gasta menos bateria. Já vem ligado. Para conferir:
+  Configurações > Desempenho ("Funcionando" = está usando o chip). Se o chip falhar, o app volta
+  sozinho para o processador, como era antes.
+  Em Mac com chip M (M1 a M5), use sempre o .dmg "AppleSilicon": o de Intel funciona, mas roda
+  pelo Rosetta e esquenta muito mais. O app avisa em Configurações se for esse o caso.
 
 
 DEU ERRO?

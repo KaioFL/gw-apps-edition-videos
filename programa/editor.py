@@ -195,6 +195,68 @@ def ff(*args, cwd=None):
     return p
 
 
+# 2.5: no Mac o vídeo é comprimido pelo chip de vídeo (VideoToolbox), não pelo processador.
+# O libx264 ocupa todos os núcleos e esquenta o MacBook; o chip faz o mesmo serviço quase sem gastar
+# energia. Se o chip não funcionar nesse Mac, volta sozinho para o libx264.
+USAR_CHIP = sys.platform == "darwin"      # o app.py desliga se o usuário pedir
+_chip = {}                                 # "ok": True/False depois do teste; "erro": motivo
+_chip_lock = threading.Lock()
+# taxa (kbit/s) para 1080x1920 a 30 quadros; muda com o tamanho e os quadros do vídeo
+TAXA_FINAL = {"alta": 12000, "normal": 8000, "leve": 5500}
+TAXA_ELEMENTOS = {"alta": 14000, "normal": 10000, "leve": 7000}   # um pouco acima do base
+TAXA_CORTE = 20000                                                 # cena cortada: vai ser comprimida de novo
+
+
+def chip_de_video():
+    """True se dá para usar o codificador do chip de vídeo (só Mac). Testa uma vez por sessão."""
+    if not (USAR_CHIP and sys.platform == "darwin"):
+        return False
+    with _chip_lock:
+        if "ok" not in _chip:
+            try:
+                p = subprocess.run([ffbin("ffmpeg"), "-hide_banner", "-v", "error", "-f", "lavfi",
+                                    "-i", "testsrc2=s=1080x1920:r=30:d=1",
+                                    *codificador(True, "21", "medium", TAXA_FINAL["normal"], 1080, 1920, 30),
+                                    "-f", "null", "-"], capture_output=True, timeout=60)
+                _chip["ok"] = p.returncode == 0
+                if not _chip["ok"]:
+                    _chip["erro"] = p.stderr.decode("utf-8", "ignore").strip()[-300:]
+            except Exception as ex:
+                _chip["ok"], _chip["erro"] = False, str(ex)
+            print("chip de vídeo (VideoToolbox):", "ok" if _chip["ok"] else "não funcionou: " + _chip.get("erro", ""))
+        return _chip["ok"]
+
+
+def info_chip():
+    return {"mac": sys.platform == "darwin", "ligado": USAR_CHIP,
+            "funciona": _chip.get("ok"), "erro": _chip.get("erro", "")}
+
+
+def codificador(chip, crf, preset, kbps, W, H, fps):
+    """Argumentos do ffmpeg para a imagem: chip de vídeo do Mac ou libx264 (processador)."""
+    if chip:
+        fator = max(0.3, min(2.5, (W * H * fps / (1080 * 1920 * 30)) ** 0.8))
+        b = int(kbps * fator)
+        return ["-c:v", "h264_videotoolbox", "-b:v", f"{b}k", "-profile:v", "high", "-pix_fmt", "yuv420p"]
+    return ["-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p"]
+
+
+def ff_video(montar, cwd=None):
+    """Roda o ffmpeg com montar(chip) (a lista de argumentos). Se o chip falhar e o processador
+    conseguir, o chip fica desligado até fechar o app."""
+    if chip_de_video():
+        try:
+            return ff(*montar(True), cwd=cwd)
+        except RuntimeError as ex:
+            erro_chip = str(ex)
+        p = ff(*montar(False), cwd=cwd)          # se isso também falhar, o problema não era o chip
+        with _chip_lock:
+            _chip["ok"], _chip["erro"] = False, erro_chip[-300:]
+        print("chip de vídeo falhou, usando o processador:", erro_chip)
+        return p
+    return ff(*montar(False), cwd=cwd)
+
+
 _sondas = {}
 
 
@@ -1225,11 +1287,12 @@ def aplicar_elementos(pasta, saida, opcoes=None, elementos=None, log=print):
         filtros.append(f"[{i}:v]format=rgba,fade=t=in:st={ini:.3f}:d=0.2:alpha=1{some}[e{i}]")
         filtros.append(f"{atual}[e{i}]overlay=x='{xe}':y='{ye}':enable='{quando}':shortest=1:format=auto[v{i}]")
         atual = f"[v{i}]"
-    crf = {"alta": "15", "normal": "17", "leve": "20"}.get(op.get("qualidade"), "17")   # um pouco acima do base
+    qual = op.get("qualidade") if op.get("qualidade") in TAXA_ELEMENTOS else "normal"
+    crf = {"alta": "15", "normal": "17", "leve": "20"}[qual]   # um pouco acima do base
     tmp = os.path.join(trab, "render_elementos.mp4")
-    ff(*entradas, "-filter_complex", ";".join(filtros), "-map", atual, "-map", "0:a?",
-       "-c:v", "libx264", "-preset", "medium", "-crf", crf, "-pix_fmt", "yuv420p", "-r", f"{fps}",
-       "-c:a", "copy", "-movflags", "+faststart", "-t", f"{D:.3f}", tmp, cwd=trab)
+    ff_video(lambda chip: [*entradas, "-filter_complex", ";".join(filtros), "-map", atual, "-map", "0:a?",
+                           *codificador(chip, crf, "medium", TAXA_ELEMENTOS[qual], W, H, fps), "-r", f"{fps}",
+                           "-c:a", "copy", "-movflags", "+faststart", "-t", f"{D:.3f}", tmp], cwd=trab)
     trocar(tmp, saida)
     return {"arquivo": saida, "duracao": round(D, 1), "camadas": len(camadas)}
 
@@ -1511,17 +1574,19 @@ def editar(pasta, opcoes=None, log=print, saida=None, elementos=None):
     fv.append(f"[{i_som}:a]volume={ganho_final:.2f}dB,alimiter=limit={LIMITE_PICO}:level=0:attack=3:release=60[aout]")
 
     # 6) imagem: montagem + headline + legenda, com o som pronto
-    crf = {"alta": "18", "normal": "21", "leve": "24"}.get(op.get("qualidade"), "21")
+    qual = op.get("qualidade") if op.get("qualidade") in TAXA_FINAL else "normal"
+    crf = {"alta": "18", "normal": "21", "leve": "24"}[qual]
     if saida is None:
         saida = os.path.join(pasta, "final", nome + ".mp4")
     os.makedirs(os.path.dirname(saida), exist_ok=True)
     tmp = os.path.join(trab, "render.mp4")
     base = os.path.join(trab, "base.mp4")
     log("Renderizando o vídeo…")
-    ff(*entradas, *extras_v, "-i", "som.wav", "-filter_complex", ";".join(fv), "-map", "[vout]", "-map", "[aout]",
-       "-c:v", "libx264", "-preset", "medium", "-crf", crf, "-pix_fmt", "yuv420p", "-r", f"{fps}",
-       "-c:a", "aac", "-b:a", "192k", "-ar", str(SR_SAIDA), "-movflags", "+faststart", "-t", f"{total:.3f}",
-       tmp, cwd=trab)
+    ff_video(lambda chip: [*entradas, *extras_v, "-i", "som.wav", "-filter_complex", ";".join(fv),
+                           "-map", "[vout]", "-map", "[aout]",
+                           *codificador(chip, crf, "medium", TAXA_FINAL[qual], W, H, fps), "-r", f"{fps}",
+                           "-c:a", "aac", "-b:a", "192k", "-ar", str(SR_SAIDA), "-movflags", "+faststart",
+                           "-t", f"{total:.3f}", tmp], cwd=trab)
     try:
         os.remove(som)
     except OSError:
@@ -1752,10 +1817,12 @@ def cortar_silencios(pasta, arquivo, cortes, log=None, auto=False):
         del som
         entradas_som = ["-f", "s16le", "-ar", str(SR_SAIDA), "-ac", "2", "-i", tmp_som]
     try:
-        ff("-i", raw, *entradas_som, "-filter_complex", f, "-map", "[v]", *(["-map", "1:a"] if s["audio"] else []),
-           "-c:v", "libx264", "-crf", "15", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-r", f"{fps}",
-           *(["-c:a", "aac", "-b:a", "256k"] if s["audio"] else []), "-movflags", "+faststart",
-           "-t", f"{total_q / fps:.4f}", tmp)
+        red = min(1.0, LADO_MAX / max(s["w"], s["h"], 1))
+        ff_video(lambda chip: ["-i", raw, *entradas_som, "-filter_complex", f, "-map", "[v]",
+                               *(["-map", "1:a"] if s["audio"] else []),
+                               *codificador(chip, "15", "veryfast", TAXA_CORTE, s["w"] * red, s["h"] * red, fps),
+                               "-r", f"{fps}", *(["-c:a", "aac", "-b:a", "256k"] if s["audio"] else []),
+                               "-movflags", "+faststart", "-t", f"{total_q / fps:.4f}", tmp])
         trocar(tmp, origem)
     finally:
         for x in (tmp, tmp_som):

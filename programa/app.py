@@ -23,7 +23,7 @@ import trilhas  # noqa: E402
 import atualizador  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.4"
+VERSAO = "2.5"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -91,6 +91,11 @@ cfg["silencio"] = {k: cfg.get("silencio", {}).get(k, v) for k, v in editor.PADRA
 cfg.setdefault("estilos", [])          # 1.8: conjuntos de ajustes salvos com um nome
 AUTOMACAO_PADRAO = {"auto_editar": False, "vigiar": True}
 cfg["automacao"] = {k: cfg.get("automacao", {}).get(k, v) for k, v in AUTOMACAO_PADRAO.items()}
+# 2.5: usar o chip de vídeo do Mac (esquenta menos). É deste computador: não vai junto ao exportar.
+cfg["chip_video"] = bool(cfg.get("chip_video", True))
+editor.USAR_CHIP = sys.platform == "darwin" and cfg["chip_video"]
+# app de Intel aberto num Mac com chip M (pelo Rosetta): funciona, mas é bem mais lento e quente
+ROSETTA = sys.platform == "darwin" and atualizador.platform.machine() != "arm64" and atualizador.mac_com_chip_m()
 # 2.1: apagar o vídeo depois de postado (para não lotar o disco)
 LIMPEZA_PADRAO = {"ligada": False, "quando": "todas", "o_que": "tudo"}
 cfg["limpeza"] = {k: cfg.get("limpeza", {}).get(k, v) for k, v in LIMPEZA_PADRAO.items()}
@@ -1293,6 +1298,7 @@ class Painel(BaseHTTPRequestHandler):
                              "log": fila["log"][-14:]},
                     "estilos": cfg["estilos"], "automacao": cfg["automacao"], "entrada": pasta_entrada(),
                     "migracao": migracao, "limpeza": cfg["limpeza"], "historico": resumo_historico(),
+                    "chip": {**editor.info_chip(), "rosetta": ROSETTA},
                     "movendo": bool(movendo), "atualizacao": atualizador.resumo(),
                 }
             # o painel manda a marca da última resposta: se nada mudou, a resposta é só "igual" (bem mais leve)
@@ -1781,6 +1787,15 @@ class Painel(BaseHTTPRequestHandler):
                         a.pop("estilo", None)
                 gravar_json(ARQ_CFG, cfg)
                 return self._json({"ok": True})
+            if p == "/api/chip":
+                cfg["chip_video"] = bool(d.get("ligado"))
+                gravar_json(ARQ_CFG, cfg)
+                editor.USAR_CHIP = sys.platform == "darwin" and cfg["chip_video"]
+                with editor._chip_lock:
+                    editor._chip.clear()                   # testa de novo
+                if editor.USAR_CHIP:
+                    threading.Thread(target=editor.chip_de_video, daemon=True).start()
+                return self._json({"ok": True, "chip": {**editor.info_chip(), "rosetta": ROSETTA}})
             if p == "/api/automacao":
                 for k in AUTOMACAO_PADRAO:
                     if k in d:
@@ -2026,6 +2041,7 @@ def iniciar_servidor():
     threading.Thread(target=vigia, daemon=True).start()
     threading.Thread(target=migrar_versao_antiga, daemon=True).start()
     threading.Thread(target=atualizador.vigiar, args=(VERSAO,), daemon=True).start()
+    threading.Thread(target=editor.chip_de_video, daemon=True).start()   # no Mac: o chip de vídeo funciona?
     return srv
 
 
