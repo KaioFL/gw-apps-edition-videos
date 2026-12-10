@@ -62,6 +62,16 @@ COMO EDITAR
      (botão "Vídeos prontos", no pé do menu da esquerda).
 
 
+MUDAR A ORDEM DAS CENAS
+  As cenas entram na ordem do número do nome do arquivo, mas dá para mudar no editor:
+  - Na hora de subir (janela "Novo vídeo", com "Cenas de um vídeo só"): a lista de arquivos é a
+    ordem das cenas. Arraste ou use as setas ↑ ↓ antes de clicar em Criar.
+  - Num vídeo que já está no programa: botão "Ordem das cenas" (nos detalhes do vídeo, ao lado de
+    "Revisar cortes") ou "Mudar a ordem" dentro do Revisar cortes. Arraste as cenas ou use as setas
+    ← →, clique numa cena para assistir e salve. "Salvar e editar de novo" já refaz o vídeo pronto
+    na ordem nova. Os arquivos não são renomeados: a ordem fica guardada no programa.
+
+
 ORGANIZAR POR AVATAR
   No menu da esquerda, em AVATARES, cada avatar é uma pasta. Clique nela para ver só os vídeos dele:
   no topo aparece a foto (clique para trocar), o nome (clique para renomear), quantos vídeos estão

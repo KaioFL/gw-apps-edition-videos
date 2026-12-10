@@ -23,7 +23,7 @@ import trilhas  # noqa: E402
 import atualizador  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.3"
+VERSAO = "2.4"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -630,7 +630,8 @@ def lista_videos():
                 ano = time.localtime(os.path.getmtime(fin)).tm_year if os.path.isfile(fin) else time.localtime().tm_year
                 editado_data = f"{ano:04d}-{m_data.group(2)}-{m_data.group(1)}"
         out.append({
-            "nome": d, "cenas": len(cenas), "cenas_cortadas": cortadas,
+            "nome": d, "cenas": len(cenas), "cenas_cortadas": cortadas, "cenas_nomes": nomes_cenas,
+            "ordem_mudou": bool(e.get("ordem_mudou")),
             "cenas_urls": [f"/midia/cena/{quote(d)}/{quote(a)}" for a in nomes_cenas],
             "final": (f"/midia/final/{quote(d)}.mp4?t={int(os.path.getmtime(fin))}") if os.path.isfile(fin) else None,
             "status": st, "etapa": fila["etapa"] if fila["atual"] == ("editar", d) else "",
@@ -774,7 +775,7 @@ def fazer_edicao(nome, log):
         if not e.get("postagens"):
             e.pop("postado_em", None)
         e.update({
-            "status": "pronto", "avisos": info["avisos"], "duracao": info["duracao"], "erro": "",
+            "status": "pronto", "avisos": info["avisos"], "duracao": info["duracao"], "erro": "", "ordem_mudou": False,
             "editado_em": time.strftime("%d/%m %H:%M"), "editado_data": time.strftime("%Y-%m-%d"),
             "musica_usada": info.get("musica_usada", "")})
     log("Pronto.")
@@ -1667,6 +1668,31 @@ class Painel(BaseHTTPRequestHandler):
                 apagar = [n for n in alterados if agendar_limpeza(n)]
                 gravar_json(ARQ_EST, estado)
                 return self._json({"ok": True, "videos": alterados, "apagar": apagar, "espera": ESPERA_APAGAR})
+            if p == "/api/cenas/ordem":
+                n = os.path.basename(str(d.get("video", "")))
+                pasta = pasta_video(n)
+                if not pasta:
+                    return self._json({"ok": False, "erro": "Vídeo não encontrado."}, 404)
+                if na_fila("editar", n) or na_fila("silencio", n):
+                    return self._json({"ok": False, "erro": "Esse vídeo está na fila. Espere terminar para mudar a ordem."}, 409)
+                atuais = [os.path.basename(a) for a in editor.listar_cenas(pasta)]
+                nova = [os.path.basename(str(x)) for x in d.get("ordem") or []]
+                if sorted(nova) != sorted(atuais):
+                    return self._json({"ok": False, "erro": "As cenas desse vídeo mudaram. Feche e abra de novo."}, 409)
+                mudou = nova != atuais
+                if mudou:
+                    editor.salvar_ordem(pasta, nova)
+                    # o vídeo montado na ordem antiga não serve mais nem para só trocar o CTA
+                    for f in ("base.mp4", "base.versao"):
+                        try:
+                            os.remove(os.path.join(pasta, "_trabalho", f))
+                        except OSError:
+                            pass
+                    if os.path.isfile(localizar_final(n)):
+                        estado.setdefault(n, {})["ordem_mudou"] = True
+                    gravar_json(ARQ_EST, estado)
+                editados = pedir_edicao([n]) if d.get("editar") else []
+                return self._json({"ok": True, "mudou": mudou, "editando": bool(editados)})
             if p == "/api/limpeza":
                 for k, padrao in LIMPEZA_PADRAO.items():
                     if k in d:

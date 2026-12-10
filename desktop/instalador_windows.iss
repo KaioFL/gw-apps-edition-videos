@@ -3,7 +3,7 @@
 
 #define AppName "GW Apps Edition Videos"
 #ifndef AppVersion
-  #define AppVersion "2.3"
+  #define AppVersion "2.4"
 #endif
 
 [Setup]

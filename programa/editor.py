@@ -719,13 +719,29 @@ def _ordem(nome):
     return (0, int(m.group()), nome.lower()) if m else (1, 0, nome.lower())
 
 
+ARQ_ORDEM = "_ordem.json"   # ordem das cenas escolhida no editor (vale mais que o número do nome)
+
+
 def listar_cenas(pasta):
-    """Vídeos da pasta, na ordem do primeiro número do nome (cena 1, v2, take 03…)."""
+    """Vídeos da pasta: na ordem escolhida no editor, se houver; senão, na ordem do primeiro número do nome
+    (cena 1, v2, take 03…). Cenas novas, que ainda não estão na ordem escolhida, entram no fim."""
     if not os.path.isdir(pasta):
         return []
     vids = [os.path.join(pasta, f) for f in os.listdir(pasta)
             if f.lower().endswith(EXT_VIDEO) and not f.startswith(("_", ".")) and os.path.isfile(os.path.join(pasta, f))]
-    return sorted(vids, key=lambda f: _ordem(os.path.basename(f)))
+    vids.sort(key=lambda f: _ordem(os.path.basename(f)))
+    try:
+        with open(os.path.join(pasta, ARQ_ORDEM), encoding="utf-8") as fh:
+            ordem = json.load(fh)
+    except (OSError, ValueError):
+        return vids
+    pos = {n: i for i, n in enumerate(ordem) if isinstance(n, str)}
+    return sorted(vids, key=lambda f: (0, pos[os.path.basename(f)]) if os.path.basename(f) in pos else (1, 0))
+
+
+def salvar_ordem(pasta, nomes):
+    with open(os.path.join(pasta, ARQ_ORDEM), "w", encoding="utf-8") as fh:
+        json.dump(list(nomes), fh, ensure_ascii=False)
 
 
 def tamanho_saida(cenas):

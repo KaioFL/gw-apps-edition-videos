@@ -833,6 +833,33 @@ body.atualizando .tela-atualizando{display:grid;animation:surge .3s}
 .tela-atualizando h2{margin:6px 0 6px;font:700 22px var(--tit)}
 .tela-atualizando p{margin:0;color:var(--mut)}
 .asec .lin .l b{color:var(--txt)}
+
+/* ===================== 2.4: ordem das cenas ===================== */
+.ofolha{width:min(1080px,100%);display:flex;flex-direction:column;max-height:calc(100vh - 60px)}
+.ograde{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:18px 22px;overflow:auto}
+.ocena{position:relative;display:flex;flex-direction:column;border:1px solid var(--linha2);border-radius:14px;background:var(--sup2);overflow:hidden;cursor:grab;transition:transform .2s var(--suave),border-color .15s,box-shadow .15s,opacity .15s}
+.ocena:hover{border-color:#4a4a55}
+.ocena:active{cursor:grabbing}
+.ocena.arrastada{opacity:.4}
+.ocena.alvo-e{box-shadow:-4px 0 0 0 var(--roxo)}
+.ocena.alvo-d{box-shadow:4px 0 0 0 var(--roxo)}
+.ocena.mexida{animation:abre .3s var(--suave);border-color:var(--roxo)}
+.ocena video{width:100%;aspect-ratio:9/16;object-fit:cover;background:#07060a;display:block;pointer-events:none}
+.ocena.tocando{border-color:var(--roxo-c)}
+.onum{position:absolute;top:8px;left:8px;z-index:1;min-width:28px;height:28px;padding:0 8px;border-radius:999px;display:grid;place-items:center;background:var(--roxo);color:#fff;font:700 13px var(--tit);box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.oantes{position:absolute;top:10px;right:8px;z-index:1;padding:3px 7px;border-radius:999px;background:rgba(0,0,0,.72);color:var(--amarelo);font-size:11px;font-weight:600}
+.oinfo{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 10px}
+.oinfo b{flex:1;min-width:0;font:600 12.5px var(--tit);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.osetas{display:inline-flex;gap:2px}
+.osetas .btn{padding:3px 8px}
+.orodape{display:flex;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid var(--linha)}
+.orodape .dica{margin:0}
+.ordem-av{color:var(--amarelo);font-weight:600}
+#nArqs.ordenavel .narq{cursor:grab}
+#nArqs.ordenavel .nic{background:var(--roxo-s);color:var(--roxo-c);font:700 12px var(--tit)}
+.narq.arrastada{opacity:.4}
+.narq.alvo{box-shadow:inset 0 2px 0 var(--roxo)}
+.ndica{padding:8px 12px;color:var(--mut);font-size:12.5px;border-bottom:1px solid var(--linha)}
 </style>
 </head>
 <body class="hl-on">
@@ -2366,7 +2393,7 @@ function nDesenha(){const fs=nTodos(),V=nVideos(),a=avDe(NV.avatar),es=a&&a.esti
  $('nArqs').innerHTML=fs.length?`<div class="nlista">${fs.slice(0,60).map((f,i)=>`<div class="narq" style="animation-delay:${Math.min(i,10)*25}ms"><span class="nic">🎬</span><span class="nnm">${esc(f.name)}</span><span class="ntm">${tamanho(f.size)}</span><button class="nx" data-nx="${i}" aria-label="Tirar ${esc(f.name)}" title="Tirar da lista">✕</button></div>`).join('')}${fs.length>60?`<div class="dica" style="padding:6px 12px">e mais ${fs.length-60}…</div>`:''}</div>`:'';
  $('nModo').hidden=fs.length<2;
  $('nModo').querySelectorAll('[data-modo]').forEach(b=>b.classList.toggle('on',b.dataset.modo===NV.modo));
- $('nModoDica').textContent=NV.modo==='cenas'?`Vira ${V.length===1?'1 vídeo':V.length+' vídeos'}, com as cenas na ordem dos números do nome (cena 1, cena 2…).`:`Vira ${V.length} vídeo${V.length>1?'s':''} separado${V.length>1?'s':''}, um por arquivo.`;
+ $('nModoDica').textContent=NV.modo==='cenas'?`Vira ${V.length===1?'1 vídeo':V.length+' vídeos'}, com as cenas na ordem da lista acima (já vem pelos números do nome; arraste para mudar).`:`Vira ${V.length} vídeo${V.length>1?'s':''} separado${V.length>1?'s':''}, um por arquivo.`;
  const L=[{id:'',nome:'Sem avatar'},...ordenaAv(S.avatares||[])];
  $('nAvs').innerHTML=L.map(x=>`<button type="button" class="nchip ${NV.avatar===x.id?'on':''}" data-nav="${esc(x.id)}" ${x.cor?`style="--c:${esc(x.cor)}"`:''}>${x.id?bolaAv(x,'bola'):'<span class="bola vazia">—</span>'}${esc(x.nome)}</button>`).join('')+'<button type="button" class="nchip mais" data-nav="@novo">＋ Novo avatar</button>';
  $('nNomeB').hidden=V.length!==1;$('nNome').placeholder=V.length===1&&V[0].titulo?V[0].titulo:'Fica com o próximo número (001, 002…)';
@@ -2699,6 +2726,85 @@ inCfg.onchange=async()=>{const f=inCfg.files[0];if(!f)return;let j;
 const _lado21=ladoDesenha;ladoDesenha=function(){_lado21();atDesenha()};
 ciclo=function(){clearTimeout(tCiclo);const f=S.fila||{},ocup=!!(f.atual||f.restantes),at=(S.atualizacao||{}).baixando;
  const ms=at?800:document.hidden?(ocup?5000:20000):(ocup||enviando?1200:3000);tCiclo=setTimeout(()=>carregar().finally(ciclo),ms)};
+
+</script>
+<script>
+"use strict";
+// ===================== 2.4: mudar a ordem das cenas (no vídeo, no "Revisar cortes" e na hora de subir) =====================
+const OC={video:null,orig:[],atual:[],urls:{},arr:null};
+const nomeCena=n=>n.replace(/\.[^.]+$/,'').replace(/^\d+\s*-\s*/,'');
+const oJ=document.createElement('div');oJ.className='janela';oJ.id='oJanela';oJ.setAttribute('aria-hidden','true');
+oJ.innerHTML=`<div class="folha ofolha" role="dialog" aria-labelledby="oTitulo">
+ <div class="folha-h"><h2 id="oTitulo">Ordem das cenas</h2><span class="cont" id="oResumo"></span><span class="sp"></span><button class="btn fantasma" id="oFechar">Fechar</button></div>
+ <div class="teclas"><span><b>Arraste</b> as cenas para mudar a ordem, ou use as setas</span><span><b>Clique</b> na cena para assistir</span></div>
+ <div class="ograde" id="oGrade"></div>
+ <div class="orodape"><button class="btn fantasma" id="oVolta" disabled>Voltar como estava</button><span class="sp"></span><span class="dica" id="oDica"></span><button class="btn" id="oSalva" disabled>Só salvar</button><button class="btn pri" id="oEdita" disabled>Salvar e editar de novo</button></div>
+</div>`;document.body.appendChild(oJ);
+function oAbrir(n){const p=(S.videos||[]).find(x=>x.nome===n);if(!p)return;
+ if(p.status==='editando'||p.status==='na fila'){dlg('Esse vídeo está na fila',{texto:'Espere a edição terminar para mudar a ordem das cenas.',cancelar:null});return}
+ const nomes=p.cenas_nomes||p.cenas_urls.map(u=>decodeURIComponent(u.split('/').pop()));
+ Object.assign(OC,{video:n,orig:[...nomes],atual:[...nomes],urls:Object.fromEntries(nomes.map((x,i)=>[x,p.cenas_urls[i]]))});
+ $('oTitulo').textContent='Ordem das cenas · '+n;oDesenha();oJ.classList.add('on');oJ.setAttribute('aria-hidden','false');document.body.style.overflow='hidden'}
+function oFecha(){oJ.querySelectorAll('video').forEach(v=>v.pause());oJ.classList.remove('on');oJ.setAttribute('aria-hidden','true');if(!document.querySelector('.janela.on'))document.body.style.overflow='';OC.video=null}
+function oMudou(){return OC.atual.join('|')!==OC.orig.join('|')}
+function oDesenha(mexida){const p=(S.videos||[]).find(x=>x.nome===OC.video),m=oMudou();
+ $('oGrade').innerHTML=OC.atual.map((x,i)=>{const antes=OC.orig.indexOf(x);return `<div class="ocena ${x===mexida?'mexida':''}" draggable="true" data-i="${i}">
+  <span class="onum">${i+1}</span>${antes!==i?`<span class="oantes">era a ${antes+1}ª</span>`:''}
+  <video src="${esc(OC.urls[x])}#t=0.4" preload="metadata" muted playsinline></video>
+  <div class="oinfo"><b title="${esc(x)}">${esc(nomeCena(x))}</b><span class="osetas"><button class="btn p fantasma" data-o="-1" ${i?'':'disabled'} aria-label="Uma posição antes" title="Uma posição antes">←</button><button class="btn p fantasma" data-o="1" ${i<OC.atual.length-1?'':'disabled'} aria-label="Uma posição depois" title="Uma posição depois">→</button></span></div></div>`}).join('');
+ $('oResumo').textContent=`${OC.atual.length} cenas`;$('oVolta').disabled=!m;$('oSalva').disabled=!m;$('oEdita').disabled=!m;
+ $('oEdita').textContent=p&&p.final?'Salvar e editar de novo':'Salvar e editar';
+ $('oDica').textContent=m?(p&&p.final?'O vídeo pronto continua na ordem antiga até editar de novo.':''):'Nada mudou ainda.'}
+function oMove(de,para){if(para<0||para>=OC.atual.length||de===para)return;const [x]=OC.atual.splice(de,1);OC.atual.splice(para,0,x);oDesenha(x)}
+$('oGrade').addEventListener('click',e=>{const b=e.target.closest('[data-o]');const c=e.target.closest('.ocena');if(!c)return;const i=+c.dataset.i;
+ if(b){oMove(i,i+(+b.dataset.o));return}
+ const v=c.querySelector('video');if(!v)return;oJ.querySelectorAll('video').forEach(x=>{if(x!==v)x.pause()});
+ if(v.paused){if(v.ended||v.currentTime>=v.duration-0.05)v.currentTime=0;v.play().catch(()=>{});c.classList.add('tocando')}else{v.pause();c.classList.remove('tocando')}});
+$('oGrade').addEventListener('dragstart',e=>{const c=e.target.closest('.ocena');if(!c)return;OC.arr=+c.dataset.i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','cena');c.classList.add('arrastada')});
+$('oGrade').addEventListener('dragover',e=>{const c=e.target.closest('.ocena');if(OC.arr===null||!c)return;e.preventDefault();
+ const r=c.getBoundingClientRect(),depois=e.clientX>r.left+r.width/2;$('oGrade').querySelectorAll('.alvo-e,.alvo-d').forEach(x=>x.classList.remove('alvo-e','alvo-d'));c.classList.add(depois?'alvo-d':'alvo-e')});
+$('oGrade').addEventListener('drop',e=>{const c=e.target.closest('.ocena');if(OC.arr===null||!c)return;e.preventDefault();e.stopPropagation();
+ const r=c.getBoundingClientRect(),depois=e.clientX>r.left+r.width/2;let para=+c.dataset.i+(depois?1:0);if(OC.arr<para)para--;const de=OC.arr;OC.arr=null;oMove(de,para)});
+$('oGrade').addEventListener('dragend',()=>{OC.arr=null;$('oGrade').querySelectorAll('.arrastada,.alvo-e,.alvo-d').forEach(x=>x.classList.remove('arrastada','alvo-e','alvo-d'))});
+oJ.addEventListener('mousedown',e=>{if(e.target===oJ)oFechaPergunta()});
+async function oFechaPergunta(){if(oMudou()&&!await dlg('Sair sem salvar a ordem nova?',{ok:'Sair sem salvar',perigo:true}))return;oFecha()}
+$('oFechar').onclick=oFechaPergunta;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&oJ.classList.contains('on')&&!$('dlg').classList.contains('on')){e.stopPropagation();oFechaPergunta()}},true);
+$('oVolta').onclick=()=>{OC.atual=[...OC.orig];oDesenha()};
+async function oSalvar(editar){const n=OC.video,ordem=[...OC.atual];
+ const r=await api('/api/cenas/ordem',{video:n,ordem,editar});if(!r.ok){dlg(r.erro||'Não consegui salvar a ordem.',{cancelar:null});return}
+ oFecha();
+ // se o "Revisar cortes" está aberto por baixo, as cenas dele trocam de lugar também
+ if(Z.video===n){Z.cenas.sort((a,b)=>ordem.indexOf(a.arquivo)-ordem.indexOf(b.arquivo));const L=$('zLista');ordem.forEach((a,i)=>{const el=[...L.children].find(x=>x.dataset.a===a);if(el){L.appendChild(el);const b=el.querySelector('.info b');if(b)b.textContent='Cena '+(i+1)}const c=Z.cenas.find(x=>x.arquivo===a);if(c)c.rotulo='Cena '+(i+1)})}
+ aviso(editar?`Ordem salva. O vídeo ${n} já foi para a fila de edição.`:`Ordem das cenas do vídeo ${n} salva.`);avisoSome(4500);assinatura='';carregar()}
+$('oSalva').onclick=()=>oSalvar(false);$('oEdita').onclick=()=>oSalvar(true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ordem]');if(!b)return;e.preventDefault();e.stopPropagation();oAbrir(b.dataset.ordem)},true);
+
+// botão "Ordem das cenas" no vídeo (ao lado de "Revisar cortes") e aviso quando a ordem mudou depois de editado
+const btnOrdem=p=>p.cenas>1?`<button class="btn p" data-ordem="${esc(p.nome)}" ${p.status==='editando'||p.status==='na fila'?'disabled':''} title="Mudar a ordem das cenas">Ordem das cenas</button>`:'';
+const comOrdem=(h,p)=>h.replace('<button class="btn p" data-a="cortes"',()=>btnOrdem(p)+'<button class="btn p" data-a="cortes"');
+const _linha21=linha;linha=function(p,i){let h=comOrdem(_linha21(p,i),p);
+ if(p.ordem_mudou&&p.status==='pronto')h=h.replace(/(<div class="lnome">[\s\S]*?<small>)/,'$1<span class="ordem-av">Ordem das cenas mudou · edite de novo</span> ');return h};
+const _cartao20=cartao;cartao=function(p){return comOrdem(_cartao20(p),p)};
+// no "Revisar cortes"
+const bZ=document.createElement('button');bZ.className='btn';bZ.textContent='Mudar a ordem';bZ.title='Mudar a ordem das cenas deste vídeo';$('zDeNovo').before(bZ);
+bZ.onclick=()=>{if(Z.video)oAbrir(Z.video)};
+
+// na janela "Novo vídeo": dá para arrumar a ordem antes de subir
+function nLocal(i){for(const g of NV.grupos){if(i<g.arquivos.length)return {L:g.arquivos,j:i};i-=g.arquivos.length}return {L:NV.soltos,j:i}}
+let NARR=null;
+const _nDes19=nDesenha;nDesenha=function(){_nDes19();const cenas=NV.modo==='cenas'&&nTodos().length>1;$('nArqs').classList.toggle('ordenavel',cenas);
+ if(!cenas)return;let n=0;$('nArqs').querySelectorAll('.narq').forEach(r=>{const b=r.querySelector('[data-nx]');if(!b)return;const i=+b.dataset.nx,{L,j}=nLocal(i);
+  r.draggable=true;r.dataset.ni=i;const ic=r.querySelector('.nic');if(ic){ic.textContent=String(j+1);ic.title='Cena '+(j+1)}
+  b.insertAdjacentHTML('beforebegin',`<button class="nx" data-nmove="-1" data-ni="${i}" ${j?'':'disabled'} aria-label="Uma posição antes" title="Uma posição antes">↑</button><button class="nx" data-nmove="1" data-ni="${i}" ${j<L.length-1?'':'disabled'} aria-label="Uma posição depois" title="Uma posição depois">↓</button>`);n++});
+ if(n&&!$('nArqs').querySelector('.ndica'))$('nArqs').insertAdjacentHTML('afterbegin','<div class="ndica">A ordem de cima para baixo é a ordem das cenas no vídeo. Arraste ou use as setas.</div>')};
+$('nArqs').addEventListener('click',e=>{const b=e.target.closest('[data-nmove]');if(!b)return;e.stopPropagation();const {L,j}=nLocal(+b.dataset.ni),k=j+(+b.dataset.nmove);
+ if(k<0||k>=L.length)return;[L[j],L[k]]=[L[k],L[j]];nDesenha()},true);
+$('nArqs').addEventListener('dragstart',e=>{const r=e.target.closest('.narq[draggable="true"]');if(!r)return;NARR=+r.dataset.ni;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','cena');r.classList.add('arrastada')});
+$('nArqs').addEventListener('dragover',e=>{const r=e.target.closest('.narq');if(NARR===null||!r)return;e.preventDefault();e.stopPropagation();$('nArqs').querySelectorAll('.alvo').forEach(x=>x.classList.remove('alvo'));r.classList.add('alvo')});
+$('nArqs').addEventListener('drop',e=>{const r=e.target.closest('.narq');if(NARR===null||!r)return;e.preventDefault();e.stopPropagation();
+ const a=nLocal(NARR),b=nLocal(+r.dataset.ni);NARR=null;if(a.L!==b.L)return;const [x]=a.L.splice(a.j,1);a.L.splice(b.j,0,x);nDesenha()});
+$('nArqs').addEventListener('dragend',()=>{NARR=null;$('nArqs').querySelectorAll('.arrastada,.alvo').forEach(x=>x.classList.remove('arrastada','alvo'))});
 
 </script>
 </body>
