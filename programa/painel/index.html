@@ -890,10 +890,21 @@ body.atualizando .tela-atualizando{display:grid;animation:surge .3s}
  <div class="rec" data-rec="legenda">
   <div class="rec-h"><div class="t"><b>Legenda</b><small>Palavra por palavra, tirada da fala</small></div><label class="sw"><input type="checkbox" data-op="legenda" aria-label="Legenda"><i></i></label></div>
   <div class="rec-c">
+   <div class="lgal" id="legGal" role="listbox" aria-label="Estilos de legenda"></div>
+   <div class="lprev-acoes"><button class="btn p" id="legPrevBtn" type="button">▶ Ver como fica no vídeo</button></div>
+   <div class="lprev" id="legPrev" hidden><video id="legPrevV" muted loop playsinline autoplay></video><span class="lprev-st" id="legPrevSt">Montando a prévia…</span></div>
    <div class="lin"><span class="l">Palavras na tela</span><div class="seg" data-op="leg_palavras"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
    <div class="lin"><span class="l">Posição</span><div class="seg" data-op="leg_posicao"><button data-v="alto">Alto</button><button data-v="centro">Centro</button><button data-v="baixo">Baixo</button></div></div>
    <div class="lin"><label for="leg_fonte">Fonte</label><select id="leg_fonte" data-op="leg_fonte" data-lista="fontes_legenda"></select></div>
    <div class="lin"><label for="leg_tamanho">Tamanho</label><span class="faixa"><input type="range" id="leg_tamanho" data-op="leg_tamanho" min="50" max="130" step="1"><span class="v" data-val="leg_tamanho"></span></span></div>
+   <div class="lin"><span class="l">Animação</span><div class="seg" data-op="leg_anim"><button data-v="destaque" title="O bloco aparece inteiro e a palavra falada muda de cor">Destaque</button><button data-v="revelar" title="As palavras aparecem uma a uma, enquanto são faladas">Aparecer</button><button data-v="karaoke" title="A cor vai enchendo cada palavra enquanto é falada">Karaokê</button></div></div>
+   <div class="lin"><span class="l">Visual</span><div class="seg" data-op="leg_visual"><button data-v="contorno" title="Contorno preto">Contorno</button><button data-v="sombra" title="Sombra suave, sem contorno">Sombra</button><button data-v="brilho" title="Brilho na cor da palavra falada">Brilho</button></div></div>
+   <div class="lin"><label for="leg_duas_fontes">Duas fontes</label><label class="sw"><input type="checkbox" id="leg_duas_fontes" data-op="leg_duas_fontes"><i></i></label></div>
+   <div id="g_fonte2">
+    <div class="lin"><label for="leg_fonte2">Fonte do destaque</label><select id="leg_fonte2" data-op="leg_fonte2" data-lista="fontes_destaque"></select></div>
+    <div class="lin"><label for="leg_fonte2_cor">Destaque na cor “Destaque”</label><label class="sw"><input type="checkbox" id="leg_fonte2_cor" data-op="leg_fonte2_cor"><i></i></label></div>
+    <div class="dica" style="margin:0 0 8px">As palavras importantes de cada frase (e as suas “palavras em destaque”) saem na fonte itálica, um pouco maiores. As de ligação (o, de, para, que…) ficam na fonte normal.</div>
+   </div>
    <div class="cores">
     <label>Texto<input type="color" data-op="leg_cor"></label>
     <label>Palavra falada<input type="color" data-op="leg_cor_ativa"></label>
@@ -2823,6 +2834,88 @@ $('aCorpo').addEventListener('change',async e=>{if(e.target.id!=='aChip')return;
  const r=await api('/api/chip',{ligado:t.checked});if(r.ok)S.chip=r.chip;
  aviso(t.checked?'Certo: o chip de vídeo volta a ser usado.':'Certo: o vídeo vai ser comprimido pelo processador.');avisoSome(3500);aDesenha();
  if(t.checked)setTimeout(async()=>{await carregar();if($('aJanela').classList.contains('on'))aDesenha()},2500)});
+</script>
+<style id="visual26">
+@font-face{font-family:"GW MontXB";src:url(/fontes/Montserrat-ExtraBold.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"GW MontBlack";src:url(/fontes/Montserrat-Black.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"GW Inter";src:url(/fontes/Inter-SemiBold.otf) format("opentype");font-display:swap}
+@font-face{font-family:"GW Instrument";src:url(/fontes/InstrumentSerif-Italic.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"GW DMSerif";src:url(/fontes/DMSerifDisplay-Italic.ttf) format("truetype");font-display:swap}
+.lgal{--la:#FFD84D;--lk:#B57BFF;--lc:#fff;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 10px}
+.lcard{display:flex;flex-direction:column;gap:5px;padding:0;background:none;border:0;color:var(--mut);font:600 11.5px/1.2 var(--tit);text-align:center;cursor:pointer}
+.lcard b{font-weight:650}.lcard.on b{color:#fff}
+.lam{position:relative;display:grid;place-items:center;aspect-ratio:4/5;border-radius:11px;border:1.5px solid var(--linha);overflow:hidden;padding:6px 4px;color:var(--lc);line-height:1.15;white-space:nowrap;
+ background:radial-gradient(120% 85% at 50% 15%,#5a4a6e 0%,#2a2233 55%,#141018 100%);transition:border-color .15s,transform .15s,box-shadow .15s}
+.lcard:hover .lam,.lcard:focus-visible .lam{border-color:rgba(196,181,253,.5);transform:translateY(-1px)}
+.lcard.on .lam{border-color:var(--roxo);box-shadow:0 0 0 3px rgba(139,92,246,.28)}
+.lam em{font-style:normal;display:inline-block}.lm-classica em,.lm-brilho em{margin-left:.3em}
+.lam .lt{display:block;text-align:center}.lam .lw{display:inline-block}
+.lm-classica,.lm-uma,.lm-karaoke{text-transform:uppercase;text-shadow:-1.5px -1.5px 0 #000,1.5px -1.5px 0 #000,-1.5px 1.5px 0 #000,1.5px 1.5px 0 #000,0 2px 2px rgba(0,0,0,.6)}
+.lm-classica{font:10.5px "GW MontXB",sans-serif}.lm-classica em{color:var(--la);transform:scale(1.08)}
+.lm-duas{font:11px "GW Inter",sans-serif;text-shadow:0 1px 8px rgba(0,0,0,.7)}.lm-duas em{font:italic 16px "GW Instrument",serif}
+.lm-duascor{font:10px "GW MontXB",sans-serif;text-shadow:0 1px 8px rgba(0,0,0,.7)}.lm-duascor em{font:italic 14px "GW DMSerif",serif;color:var(--lk)}
+.lm-uma{font:14px "GW MontBlack",sans-serif}
+.lm-brilho{font:700 10.5px "Poppins",sans-serif;text-transform:uppercase;text-shadow:0 0 5px var(--la),0 0 10px var(--la)}.lm-brilho em{color:var(--la)}
+.lm-karaoke{font:10.5px "GW MontBlack",sans-serif}.lm-karaoke .lt{color:transparent;text-shadow:none;filter:drop-shadow(1px 1px 0 #000) drop-shadow(-1px -1px 0 #000);
+ background:linear-gradient(90deg,var(--la) 0 50%,var(--lc) 50% 100%);background-size:200% 100%;background-position:50% 0;-webkit-background-clip:text;background-clip:text}
+@keyframes l26pop{0%{transform:scale(1.35)}100%{transform:scale(1.08)}}
+@keyframes l26ap{0%{opacity:0;filter:blur(4px)}100%{opacity:1;filter:none}}
+@keyframes l26cresce{0%{opacity:0;transform:scale(.7)}100%{opacity:1;transform:scale(1)}}
+@keyframes l26enche{0%{background-position:100% 0}100%{background-position:0 0}}
+@keyframes l26brilho{0%{text-shadow:0 0 2px var(--la)}100%{text-shadow:0 0 5px var(--la),0 0 10px var(--la)}}
+.lcard:hover .lm-classica em{animation:l26pop .35s ease-out}
+.lcard:hover .lm-duas .lw,.lcard:hover .lm-duascor .lw{animation:l26ap .32s ease-out both;animation-delay:calc(var(--i)*.2s)}
+.lcard:hover .lm-uma .lt{animation:l26cresce .3s ease-out}
+.lcard:hover .lm-karaoke .lt{animation:l26enche 1.2s linear both}
+.lcard:hover .lm-brilho .lt{animation:l26brilho .6s ease-out}
+@media (prefers-reduced-motion:reduce){.lcard .lam *{animation:none!important}}
+.lprev-acoes{display:flex;gap:8px;margin:0 0 10px}
+.lprev{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 0 12px}
+.lprev video{width:min(100%,210px);aspect-ratio:9/16;border-radius:12px;background:#0c0a10;border:1px solid var(--linha);object-fit:cover}
+.lprev.carregando video{opacity:.45}
+.lprev-st{font-size:11.5px;color:var(--mut);text-align:center}
+</style>
+<script>
+// ================= 2.6: estilos de legenda (galeria com os estilos prontos, duas fontes e prévia de verdade)
+const W26=(t,i)=>`<span class="lw" style="--i:${i}">${t}</span>`;
+const LEG_ESTILOS=[
+ {id:'classica',nome:'Clássica',amostra:'o <em>segredo</em><br>do treino',
+  o:{leg_anim:'destaque',leg_visual:'contorno',leg_duas_fontes:false,leg_maiusculas:true,leg_pop:true,leg_palavras:3,leg_fonte:'Montserrat ExtraBold',leg_tamanho:84}},
+ {id:'duas',nome:'Duas fontes',amostra:W26('o',0)+' '+W26('<em>segredo</em>',1)+'<br>'+W26('do',2)+' '+W26('<em>treino</em>',3),
+  o:{leg_anim:'revelar',leg_visual:'sombra',leg_duas_fontes:true,leg_fonte2:'Instrument Serif',leg_fonte2_cor:false,leg_maiusculas:false,leg_palavras:4,leg_fonte:'Inter',leg_tamanho:74}},
+ {id:'duascor',nome:'Duas fontes cor',amostra:W26('o',0)+' '+W26('<em>segredo</em>',1)+'<br>'+W26('do treino',2),
+  o:{leg_anim:'revelar',leg_visual:'sombra',leg_duas_fontes:true,leg_fonte2:'DM Serif Display',leg_fonte2_cor:true,leg_maiusculas:false,leg_palavras:3,leg_fonte:'Montserrat ExtraBold',leg_tamanho:70}},
+ {id:'uma',nome:'Uma palavra',amostra:'segredo',
+  o:{leg_anim:'revelar',leg_visual:'contorno',leg_duas_fontes:false,leg_maiusculas:true,leg_palavras:1,leg_fonte:'Montserrat Black',leg_tamanho:118}},
+ {id:'brilho',nome:'Brilho',amostra:'o <em>segredo</em><br>do treino',
+  o:{leg_anim:'destaque',leg_visual:'brilho',leg_duas_fontes:false,leg_maiusculas:true,leg_pop:true,leg_palavras:3,leg_fonte:'Poppins Bold',leg_tamanho:84}},
+ {id:'karaoke',nome:'Karaokê',amostra:'o segredo<br>do treino',
+  o:{leg_anim:'karaoke',leg_visual:'contorno',leg_duas_fontes:false,leg_maiusculas:true,leg_palavras:3,leg_fonte:'Montserrat Black',leg_tamanho:80}}];
+const legCombina=e=>Object.entries(e.o).every(([k,v])=>OP[k]===v);
+function legGalMonta(){const g=$('legGal');if(!g||g.dataset.ok)return;g.dataset.ok='1';
+ g.innerHTML=LEG_ESTILOS.map(e=>`<button type="button" class="lcard" role="option" data-leg="${e.id}" title="Usar o estilo ${esc(e.nome)}"><span class="lam lm-${e.id}"><span class="lt">${e.amostra}</span></span><b>${esc(e.nome)}</b></button>`).join('')}
+function legGalMarca(){const g=$('legGal');if(!g)return;legGalMonta();
+ g.style.setProperty('--la',OP.leg_cor_ativa||'#FFD84D');g.style.setProperty('--lk',OP.leg_cor_chave||'#B57BFF');g.style.setProperty('--lc',OP.leg_cor||'#FFFFFF');
+ g.querySelectorAll('.lcard').forEach(b=>{const e=LEG_ESTILOS.find(x=>x.id===b.dataset.leg),on=!!e&&legCombina(e);b.classList.toggle('on',on);b.setAttribute('aria-selected',on)})}
+$('legGal').addEventListener('click',e=>{const b=e.target.closest('[data-leg]');if(!b)return;const es=LEG_ESTILOS.find(x=>x.id===b.dataset.leg);if(!es)return;
+ Object.assign(OP,es.o,{legenda:true,leg_estilo:es.id});preencher();salvar();
+ aviso(`Estilo de legenda: ${es.nome}. Vale para os próximos vídeos que você editar.`);avisoSome(3200)});
+// prévia de verdade: o servidor desenha uma frase de exemplo com o mesmo libass do vídeo pronto
+const LP={aberta:false,t:null,url:'',pedido:0,ass:''};
+const legAss=()=>JSON.stringify(Object.keys(OP).filter(k=>k.startsWith('leg_')||k==='palavras_chave').sort().map(k=>[k,OP[k]]));
+async function legPrevAtualiza(){const n=++LP.pedido;LP.ass=legAss();const c=$('legPrev');c.classList.add('carregando');$('legPrevSt').textContent='Montando a prévia…';
+ const r=await api('/api/legenda/previa',{opcoes:OP});if(n!==LP.pedido)return;c.classList.remove('carregando');
+ if(!r||!r.ok){$('legPrevSt').textContent=(r&&r.erro)||'Não consegui montar a prévia.';return}
+ if(r.url!==LP.url){LP.url=r.url;const v=$('legPrevV');v.src=r.url;v.play().catch(()=>{})}
+ $('legPrevSt').textContent='Frase de exemplo, desenhada igual ao vídeo pronto.'}
+function legPrevAgenda(){if(!LP.aberta||legAss()===LP.ass)return;clearTimeout(LP.t);LP.t=setTimeout(legPrevAtualiza,650)}
+$('legPrevBtn').onclick=()=>{LP.aberta=!LP.aberta;$('legPrev').hidden=!LP.aberta;$('legPrevBtn').textContent=LP.aberta?'Esconder a prévia':'▶ Ver como fica no vídeo';
+ const v=$('legPrevV');if(LP.aberta){LP.ass='';legPrevAgenda()}else{v.pause()}};
+const _sinc26=sincronizar;sincronizar=function(){_sinc26();
+ const g2=$('g_fonte2');if(g2)g2.style.display=OP.leg_duas_fontes?'':'none';
+ const lp=$('leg_pop');if(lp)lp.closest('.lin').style.display=(OP.leg_anim||'destaque')==='destaque'?'':'none';
+ legGalMarca();legPrevAgenda()};
+legGalMonta();
 </script>
 </body>
 </html>

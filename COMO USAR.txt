@@ -62,6 +62,24 @@ COMO EDITAR
      (botão "Vídeos prontos", no pé do menu da esquerda).
 
 
+ESTILOS DE LEGENDA (VERSÃO 2.6)
+  Em "Estilo da edição" > Legenda, no topo, tem os estilos prontos. Passe o mouse para ver a
+  animação e clique para usar:
+  - Clássica: maiúsculas com contorno e a palavra falada colorida (a de sempre).
+  - Duas fontes: as das legendas virais. Fonte reta + as palavras importantes em serifada
+    itálica, maiores, aparecendo uma a uma enquanto são faladas, com sombra suave.
+  - Duas fontes cor: igual, com a palavra em itálico na cor "Destaque".
+  - Uma palavra: uma palavra grande por vez, que cresce ao aparecer.
+  - Brilho: letras com brilho na cor da "Palavra falada".
+  - Karaokê: a cor vai enchendo cada palavra enquanto ela é falada.
+  "Ver como fica no vídeo" mostra uma frase de exemplo desenhada igual ao vídeo pronto (atualiza
+  sozinho quando você mexe nos ajustes). Depois de escolher, dá para mudar fonte, tamanho, cores,
+  animação (Destaque / Aparecer / Karaokê), visual (Contorno / Sombra / Brilho) e ligar ou
+  desligar "Duas fontes". Quais palavras vão em itálico: as importantes de cada frase e as que você
+  puser em "Palavras em destaque". O estilo vale para os próximos vídeos editados; para mudar um
+  vídeo pronto, edite de novo.
+
+
 MUDAR A ORDEM DAS CENAS
   As cenas entram na ordem do número do nome do arquivo, mas dá para mudar no editor:
   - Na hora de subir (janela "Novo vídeo", com "Cenas de um vídeo só"): a lista de arquivos é a

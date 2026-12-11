@@ -23,7 +23,7 @@ import trilhas  # noqa: E402
 import atualizador  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.5"
+VERSAO = "2.6"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -1291,6 +1291,7 @@ class Painel(BaseHTTPRequestHandler):
                     "musicas": editor.musicas_do_usuario(),
                     "trilhas": [{"id": k, "nome": v[0]} for k, v in trilhas.TRILHAS.items()],
                     "fontes_legenda": list(editor.FONTES_LEGENDA), "fontes_headline": list(editor.FONTES_HEADLINE),
+                    "fontes_destaque": list(editor.FONTES_DESTAQUE),
                     "transcricoes": lista_transcricoes(),
                     "silencio_fila": [k for t, k in fila["itens"] if t == "silencio"] + ([atual[1]] if atual and atual[0] == "silencio" else []),
                     "fila": {"atual": rot_atual, "tipo": atual[0] if atual else None, "etapa": fila["etapa"],
@@ -1415,7 +1416,7 @@ class Painel(BaseHTTPRequestHandler):
                     trilhas.gerar(esc, 24, f)
                 return self._arquivo(f, PASTA_PREVIAS)
             return self._arquivo(os.path.join(editor.PASTA_MUSICAS, os.path.basename(esc)), editor.PASTA_MUSICAS)
-        m = re.match(r"^/previa/([\w-]+\.(?:jpg|png))$", p)
+        m = re.match(r"^/previa/([\w-]+\.(?:jpg|png|mp4))$", p)
         if m:
             return self._arquivo(os.path.join(PASTA_PREVIAS, m.group(1)), PASTA_PREVIAS)
         m = re.match(r"^/transcricao/(.+)\.(txt|srt)$", p)
@@ -1576,6 +1577,37 @@ class Painel(BaseHTTPRequestHandler):
             pid = ("cta_" if d.get("cta") else "hl_") + re.sub(r"\W", "_", os.path.basename(pasta))
             editor.previa_headline(pasta, d.get("texto", ""), o, os.path.join(PASTA_PREVIAS, pid + ".jpg"), cta=bool(d.get("cta")))
             return self._json({"ok": True, "url": f"/previa/{pid}.jpg?t={time.time():.0f}{random.randint(0, 999)}"})
+
+        if p == "/api/legenda/previa":
+            # 2.6: vídeo curto com uma frase de exemplo, do jeito que a legenda vai sair (mesmo libass do vídeo pronto)
+            o = dict(cfg["opcoes"])
+            o.update({k: v for k, v in (d.get("opcoes") or {}).items() if k in editor.PADRAO})
+            cena = None
+            pasta = pasta_video(d.get("video")) if d.get("video") else None
+            if not pasta:
+                vs = [v for v in lista_videos() if v.get("cenas")]
+                pasta = pasta_video(vs[0]["nome"]) if vs else None
+            if pasta:
+                cenas = editor.listar_cenas(pasta)
+                cena = cenas[0] if cenas else None
+            chaves_leg = sorted(k for k in editor.PADRAO if k.startswith(("leg_", "palavras_chave")))
+            assinatura = json.dumps([[k, o.get(k)] for k in chaves_leg] + [cena or ""], ensure_ascii=False)
+            pid = "legenda_" + hashlib.sha1(assinatura.encode("utf-8")).hexdigest()[:16]
+            arq = os.path.join(PASTA_PREVIAS, pid + ".mp4")
+            os.makedirs(PASTA_PREVIAS, exist_ok=True)
+            if not os.path.isfile(arq):
+                velhas = sorted((x for x in os.listdir(PASTA_PREVIAS) if x.startswith("legenda_")),
+                                key=lambda x: os.path.getmtime(os.path.join(PASTA_PREVIAS, x)))
+                for x in velhas[:-12]:
+                    try:
+                        os.remove(os.path.join(PASTA_PREVIAS, x))
+                    except OSError:
+                        pass
+                try:
+                    editor.previa_legenda(o, arq, cena=cena)
+                except Exception as ex:
+                    return self._json({"ok": False, "erro": f"Não consegui montar a prévia: {ex}"}, 500)
+            return self._json({"ok": True, "url": f"/previa/{pid}.mp4"})
 
         if p == "/api/cta/camada":
             pasta = pasta_video(d.get("video"))

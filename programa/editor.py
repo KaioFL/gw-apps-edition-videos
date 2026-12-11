@@ -47,6 +47,11 @@ PADRAO = {
     "legenda": True, "leg_palavras": 3, "leg_posicao": "baixo", "leg_fonte": "Montserrat ExtraBold",
     "leg_tamanho": 84, "leg_cor": "#FFFFFF", "leg_cor_ativa": "#FFD84D", "leg_cor_chave": "#B57BFF",
     "leg_maiusculas": True, "leg_pop": True, "palavras_chave": "", "leg_correcoes": "",
+    # 2.6: estilos de legenda (o padrão continua igual ao de antes)
+    "leg_estilo": "classica",          # cartão escolhido na galeria (só para o painel marcar)
+    "leg_anim": "destaque",            # destaque | revelar (aparece palavra por palavra) | karaoke
+    "leg_visual": "contorno",          # contorno | sombra (sombra suave) | brilho
+    "leg_duas_fontes": False, "leg_fonte2": "Instrument Serif", "leg_fonte2_cor": False,
     # silêncio
     "cortar_silencio": True,
     # música
@@ -79,7 +84,22 @@ FONTES_LEGENDA = {
     "Bebas Neue": ("BebasNeue-Regular.ttf", "Bebas Neue", 0),
     "Inter": ("Inter-SemiBold.otf", "Inter SemiBold", 0),
 }
-# fontes da headline (desenhada como imagem)
+# 2.6: segunda fonte da legenda (palavras importantes em serifada itálica, o estilo "duas fontes")
+FONTES_DESTAQUE = {
+    "Instrument Serif": ("InstrumentSerif-Italic.ttf", "Instrument Serif"),
+    "DM Serif Display": ("DMSerifDisplay-Italic.ttf", "DM Serif Display"),
+}
+# palavras de ligação: ficam na fonte normal; as outras podem ir para a fonte de destaque
+PALAVRAS_LIGACAO = set("""
+a o as os um uma uns umas de da do das dos em na no nas nos ao aos à às por pra pro pras pros para
+pelo pela pelos pelas com sem e ou mas nem que se é foi era ser são sou está estou tá tô ter tem tinha
+eu tu você vc vocês ele ela eles elas nós gente me te lhe vos isso isto esse essa esses essas este esta
+aquele aquela aquilo meu minha meus minhas seu sua seus suas teu tua nosso nossa dele dela mais menos
+muito muita muitos muitas já não sim só também como quando onde porque pq então aqui aí lá assim até
+depois antes num numa vai vou vamos tipo cada qual quem the an of to in on at for and or but is are was
+were be been this that these those it its you he she we they my your his her our their with from by as
+so do does did just not no all can will have has had if then than
+""".split())
 FONTES_HEADLINE = {
     "Montserrat ExtraBold": "Montserrat-ExtraBold.ttf",
     "Montserrat Black": "Montserrat-Black.ttf",
@@ -892,6 +912,58 @@ def _limpa_ass(t):
     return t.replace("\\", "").replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
+def _metricas_fonte(arq):
+    """(winAscent + winDescent, altura do x) em unidades da fonte. O libass usa winAscent + winDescent
+    como o "tamanho" da fonte; com isso as duas fontes da legenda ficam do mesmo tamanho para o olho."""
+    import struct
+    try:
+        with open(arq, "rb") as fh:
+            b = fh.read()
+        n = struct.unpack(">H", b[4:6])[0]
+        tabs = {b[12 + 16 * i:16 + 16 * i]: struct.unpack(">I", b[20 + 16 * i:24 + 16 * i])[0] for i in range(n)}
+        o, h = tabs[b"OS/2"], tabs[b"head"]
+        upm = struct.unpack(">H", b[h + 18:h + 20])[0]
+        versao = struct.unpack(">H", b[o:o + 2])[0]
+        wa, wd = struct.unpack(">HH", b[o + 74:o + 78])
+        xh = struct.unpack(">h", b[o + 86:o + 88])[0] if versao >= 2 else 0
+        return (wa + wd) or upm, xh or upm * 0.5
+    except Exception:
+        return 1000, 500
+
+
+AUMENTO_FONTE2 = 1.32   # a palavra em destaque fica um pouco maior que as outras (altura do x)
+
+
+def tamanho_fonte2(arq1, arq2, tam):
+    """Tamanho da fonte de destaque para a altura do x dela ficar AUMENTO_FONTE2 vezes a da fonte normal."""
+    h1, x1 = _metricas_fonte(os.path.join(PASTA_FONTES, arq1))
+    h2, x2 = _metricas_fonte(os.path.join(PASTA_FONTES, arq2))
+    return int(round(tam * AUMENTO_FONTE2 * (x1 / h1) / (x2 / h2)))
+
+
+def fontes_da_legenda(op):
+    """Arquivos de fonte que a legenda usa (vão para a pasta fontes do ass=...:fontsdir=)."""
+    arqs = [FONTES_LEGENDA.get(op.get("leg_fonte"), FONTES_LEGENDA["Montserrat ExtraBold"])[0]]
+    if op.get("leg_duas_fontes"):
+        arqs.append(FONTES_DESTAQUE.get(op.get("leg_fonte2"), FONTES_DESTAQUE["Instrument Serif"])[0])
+    return arqs
+
+
+def _enfase(palavras, chaves):
+    """Índices das palavras do bloco que vão na fonte de destaque: palavras-chave e números primeiro,
+    depois as palavras de conteúdo mais longas. No máximo metade do bloco (pelo menos uma)."""
+    cand = []
+    for i, w in enumerate(palavras):
+        nw = _normal(w)
+        if not nw:
+            continue
+        if nw in chaves or any(c.isdigit() for c in nw):
+            cand.append((0, -len(nw), i))
+        elif nw not in PALAVRAS_LIGACAO and len(nw) >= 3:
+            cand.append((1, -len(nw), i))
+    return {i for _, _, i in sorted(cand)[:max(1, len(palavras) // 2)]}
+
+
 def escrever_ass(eventos, caminho, op, W, H):
     esc = H / 1920
     fonte = FONTES_LEGENDA.get(op.get("leg_fonte"), FONTES_LEGENDA["Montserrat ExtraBold"])
@@ -900,12 +972,24 @@ def escrever_ass(eventos, caminho, op, W, H):
     margem_v = int(round((1 - y_frac) * H))
     margem_l = int(round(0.07 * W))
     cor = _cor_ass(op.get("leg_cor"))
+    base = _cor_tag(op.get("leg_cor"))
     ativa = _cor_tag(op.get("leg_cor_ativa"))
     chave_cor = _cor_tag(op.get("leg_cor_chave"))
     chaves = {_normal(x) for x in re.split(r"[\n,;]+", op.get("palavras_chave", "") or "") if _normal(x)}
     chaves_simples = {c for c in chaves if " " not in c}
-    contorno = max(1, round(7 * esc, 1))
-    sombra = round(3 * esc, 1)
+    anim = op.get("leg_anim") if op.get("leg_anim") in ("destaque", "revelar", "karaoke") else "destaque"
+    visual = op.get("leg_visual") if op.get("leg_visual") in ("contorno", "sombra", "brilho") else "contorno"
+    duas = bool(op.get("leg_duas_fontes"))
+    f2 = FONTES_DESTAQUE.get(op.get("leg_fonte2"), FONTES_DESTAQUE["Instrument Serif"])
+    tam2 = tamanho_fonte2(fonte[0], f2[0], tam) if duas else tam
+    f2_cor = bool(op.get("leg_fonte2_cor"))
+    # visual: (borda, sombra, cor da borda, transparência da borda e da sombra, desfoque da borda)
+    if visual == "sombra":      # sombra suave em volta das letras, sem contorno duro
+        borda, sombra, cor_borda, a_borda, a_sombra, blur = round(5 * esc, 1), 0, "#000000", 0x70, 0xFF, round(10 * esc, 1)
+    elif visual == "brilho":    # letras com brilho colorido em volta
+        borda, sombra, cor_borda, a_borda, a_sombra, blur = round(4 * esc, 1), round(2 * esc, 1), op.get("leg_cor_ativa"), 0x48, 0x90, round(8 * esc, 1)
+    else:                       # contorno preto (o de sempre)
+        borda, sombra, cor_borda, a_borda, a_sombra, blur = max(1, round(7 * esc, 1)), round(3 * esc, 1), "#000000", 0, 0x64, 0
     cab = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -916,7 +1000,7 @@ YCbCr Matrix: TV.709
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: GW,{fonte[1]},{tam},{cor},{cor},&H00000000,&H64000000,{fonte[2]},0,0,0,100,100,0,0,1,{contorno},{sombra},2,{margem_l},{margem_l},{margem_v},1
+Style: GW,{fonte[1]},{tam},{cor},{cor},{_cor_ass(cor_borda, a_borda)},{_cor_ass("#000000", a_sombra)},{fonte[2]},0,0,0,100,100,0,0,1,{borda},{sombra},2,{margem_l},{margem_l},{margem_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -934,11 +1018,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     maius = bool(op.get("leg_maiusculas", True))
     pop = bool(op.get("leg_pop", True))
     capa = CAPA if op.get("capa_limpa", True) else 0.0
+    inicio = "{\\blur" + f"{blur:g}" + "}" if blur else ""
+    negrito = "\\b1" if fonte[2] else "\\b0"
+    visivel = f"\\1a&H00&\\3a&H{a_borda:02X}&\\4a&H{a_sombra:02X}&"
     linhas = []
 
     def e_chave(w):
         nw = _normal(w)
         return nw in chaves_simples or any(ch.isdigit() for ch in nw)
+
+    def aparencia(w, serif):
+        """Tags que abrem a palavra (fonte, tamanho, cor) e a cor dela."""
+        t = (f"\\fn{f2[1]}\\i1\\b0\\fs{tam2}" if serif else f"\\fn{fonte[1]}\\i0{negrito}\\fs{tam}") + "\\fscx100\\fscy100"
+        return t, (chave_cor if e_chave(w) or (serif and f2_cor) else base)
+
+    def fecho(serif, escala=False):
+        """Volta à fonte e ao tamanho normais depois da palavra, para o espaço seguinte não mudar de largura."""
+        t = (f"\\fn{fonte[1]}\\i0{negrito}\\fs{tam}" if serif else "") + ("\\fscx100\\fscy100" if escala else "")
+        return "{" + t + "}" if t else ""
 
     for gi, g in enumerate(grupos):
         fim_g = g[-1]["e"] + 0.2
@@ -948,26 +1045,89 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for p in g:
             t = _limpa_ass(p["w"].replace("—", "").strip())
             textos.append(t.upper() if maius else t)
+        serifas = _enfase([p["w"] for p in g], chaves_simples) if duas else set()
+
+        if anim == "karaoke":       # o bloco inteiro na tela e a cor "enche" cada palavra enquanto é falada
+            ini = max(g[0]["s"], capa)
+            if fim_g - ini < 0.04:
+                continue
+            partes, t_ant = [], ini
+            for wj, t in enumerate(textos):
+                fim_w = g[wj + 1]["s"] if wj + 1 < len(g) else g[wj]["e"]
+                cs = max(1, int(round((max(fim_w, t_ant) - t_ant) * 100)))
+                t_ant = max(fim_w, t_ant)
+                tags, c = aparencia(g[wj]["w"], wj in serifas)
+                partes.append("{" + tags + visivel + "\\2c" + c + "&\\1c" + ativa + "&\\kf" + str(cs) + "}" + t
+                              + fecho(wj in serifas))
+            linhas.append(f"Dialogue: 0,{_t_ass(ini)},{_t_ass(fim_g)},GW,,0,0,0,," + inicio + " ".join(partes))
+            continue
+
         for wi, p in enumerate(g):
             ini = max(p["s"], capa)
             fim = g[wi + 1]["s"] if wi + 1 < len(g) else fim_g
             if fim - ini < 0.04:
                 continue
+            entrada = int(min(170, (fim - ini) * 1000 * 0.8))
             partes = []
             for wj, t in enumerate(textos):
-                chave = e_chave(g[wj]["w"])
-                if wj == wi:
-                    c = chave_cor if chave else ativa
-                    efeito = "\\fscx116\\fscy116\\t(0,90,\\fscx106\\fscy106)" if pop else ""
-                    partes.append("{\\c" + c + "&" + efeito + "}" + t + "{\\r}")
-                elif chave:
-                    partes.append("{\\c" + chave_cor + "&}" + t + "{\\r}")
-                else:
-                    partes.append(t)
-            linhas.append(f"Dialogue: 0,{_t_ass(ini)},{_t_ass(fim)},GW,,0,0,0,," + " ".join(partes))
+                tags, c = aparencia(g[wj]["w"], wj in serifas)
+                if anim == "revelar":
+                    if wj > wi:      # ainda não falada: ocupa o lugar, mas fica invisível
+                        partes.append("{" + tags + "\\c" + c + "&\\alpha&HFF&}" + t + fecho(wj in serifas))
+                        continue
+                    efeito = visivel
+                    if wj == wi:     # a palavra falada aparece com um esmaecer rápido
+                        efeito = (f"\\1a&HFF&\\3a&HFF&\\4a&HFF&\\t(0,{entrada}," + visivel + ")")
+                        if n == 1:   # sozinha na tela: também cresce um pouco
+                            efeito += f"\\fscx80\\fscy80\\t(0,{entrada},\\fscx100\\fscy100)"
+                    partes.append("{" + tags + "\\c" + c + "&" + efeito + "}" + t + fecho(wj in serifas, n == 1))
+                else:                # destaque: o bloco todo na tela e a palavra falada muda de cor
+                    if wj == wi:
+                        c = chave_cor if (e_chave(g[wj]["w"]) or (wj in serifas and f2_cor)) else ativa
+                        efeito = "\\fscx116\\fscy116\\t(0,90,\\fscx106\\fscy106)" if pop else ""
+                        partes.append("{" + tags + visivel + "\\c" + c + "&" + efeito + "}" + t + fecho(wj in serifas, pop))
+                    else:
+                        partes.append("{" + tags + visivel + "\\c" + c + "&}" + t + fecho(wj in serifas))
+            linhas.append(f"Dialogue: 0,{_t_ass(ini)},{_t_ass(fim)},GW,,0,0,0,," + inicio + " ".join(partes))
     with open(caminho, "w", encoding="utf-8") as fh:
         fh.write(cab + "\n".join(linhas) + "\n")
     return len(linhas)
+
+
+FRASE_PREVIA = "Esse é o segredo do treino perfeito, e funciona em 3 semanas."
+
+
+def previa_legenda(op, saida, cena=None, W=540, H=960):
+    """Vídeo curto (uns 4 s) com uma frase de exemplo na legenda, do jeito que vai sair no vídeo pronto.
+    Fundo: um trecho da cena (se tiver) ou uma cor escura."""
+    op = {**PADRAO, **(op or {}), "capa_limpa": False}
+    pal, t = [], 0.3
+    for w in FRASE_PREVIA.split():
+        d = 0.26 + 0.035 * len(w)
+        pal.append({"w": w, "s": round(t, 3), "e": round(t + d - 0.04, 3), "cena": 0})
+        t += d + (0.18 if w[-1] in ",." else 0)
+    dur = t + 0.5
+    tmp = tempfile.mkdtemp(prefix="gw_leg_")
+    try:
+        os.makedirs(os.path.join(tmp, "fontes"))
+        for arq in fontes_da_legenda(op):
+            shutil.copy(os.path.join(PASTA_FONTES, arq), os.path.join(tmp, "fontes"))
+        escrever_ass(pal, os.path.join(tmp, "legendas.ass"), op, W, H)
+        if cena and os.path.isfile(cena):
+            ini = min(1.0, max(0.0, sondar(cena)["dur"] - dur - 0.1))
+            fundo = ["-stream_loop", "-1", "-ss", f"{ini:.2f}", "-i", cena]
+            cadeia = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                      f"setsar=1,fps=30,format=yuv420p")
+        else:
+            fundo = ["-f", "lavfi", "-i", f"color=c=0x1d1828:s={W}x{H}:r=30"]
+            cadeia = "[0:v]format=yuv420p"
+        ff(*fundo, "-filter_complex", cadeia + ",ass=legendas.ass:fontsdir=fontes[v]", "-map", "[v]", "-an",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-t", f"{dur:.2f}",
+           "-movflags", "+faststart", os.path.join(tmp, "previa.mp4"), cwd=tmp)
+        trocar(os.path.join(tmp, "previa.mp4"), saida, mover=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return saida
 
 
 # =================================================================== headline
@@ -1534,8 +1694,8 @@ def editar(pasta, opcoes=None, log=print, saida=None, elementos=None):
         pf = os.path.join(trab, "fontes")
         shutil.rmtree(pf, ignore_errors=True)
         os.makedirs(pf, exist_ok=True)
-        arq_f = FONTES_LEGENDA.get(op.get("leg_fonte"), FONTES_LEGENDA["Montserrat ExtraBold"])[0]
-        shutil.copy(os.path.join(PASTA_FONTES, arq_f), pf)
+        for arq_f in fontes_da_legenda(op):
+            shutil.copy(os.path.join(PASTA_FONTES, arq_f), pf)
         escrever_ass(eventos, os.path.join(trab, "legendas.ass"), op, W, H)
         fv.append(f"{cadeia_v}ass=legendas.ass:fontsdir=fontes[vout]")
     else:

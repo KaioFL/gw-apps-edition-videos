@@ -4,9 +4,11 @@ O código deste programa (app.py, editor.py, trilhas.py e painel) é da GW Apps 
 
 Componentes de terceiros usados pelo programa:
 
-- Fontes (pasta "fontes"): Montserrat, Poppins, Inter, Lora, Anton, Bebas Neue e Noto Color Emoji.
-  Todas sob a SIL Open Font License 1.1 (https://openfontlicense.org): podem ser usadas e
-  redistribuídas livremente, inclusive em vídeos comerciais.
+- Fontes (pasta "fontes"): Montserrat, Poppins, Inter, Lora, Anton, Bebas Neue, Noto Color Emoji,
+  Instrument Serif Italic (© 2022 The Instrument Serif Project Authors) e DM Serif Display Italic
+  (© 2014-2018 Adobe, © 2019 Google LLC). Todas sob a SIL Open Font License 1.1
+  (https://openfontlicense.org): podem ser usadas e redistribuídas livremente, inclusive em vídeos
+  comerciais.
 
 - Leitor de fala: modelo NVIDIA Parakeet TDT 0.6B v3 (licença CC BY 4.0), na versão
   convertida pelo projeto sherpa-onnx (k2-fsa, licença Apache 2.0). Baixado na instalação.
