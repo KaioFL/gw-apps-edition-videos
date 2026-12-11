@@ -1,0 +1,106 @@
+# Teste de ponta a ponta da atualização dentro do app:
+# instala a versão antiga, abre o app, pede para atualizar (igual ao botão "Atualizar")
+# e confere se ele fecha, instala e abre de novo sozinho na versão mais nova publicada.
+name: Testar atualização
+
+on:
+  workflow_dispatch:
+    inputs:
+      de:
+        description: "Versão instalada antes de atualizar (ex.: 2.5)"
+        required: true
+        default: "2.5"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Instalar a versão antiga, atualizar pelo app e conferir
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DE: ${{ github.event.inputs.de }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $logs = "$env:LOCALAPPDATA\GW Apps Edition Videos\logs"
+          function Mostrar-Logs { Get-ChildItem $logs -ErrorAction SilentlyContinue | ForEach-Object { "----- $($_.Name)"; Get-Content $_.FullName -Tail 80 } }
+          function Estado { try { Invoke-RestMethod http://127.0.0.1:8790/api/estado -TimeoutSec 5 } catch { $null } }
+          # a API pública do GitHub limita os computadores do Actions: se estiver no limite, serve a mesma resposta daqui
+          $limite = (Invoke-RestMethod https://api.github.com/rate_limit).resources.core.remaining
+          "pedidos sem login que ainda cabem na API do GitHub: $limite"
+          if ($limite -lt 10) {
+            New-Item -ItemType Directory -Force "api\repos\$env:GITHUB_REPOSITORY\releases" | Out-Null
+            gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" | Out-File -Encoding utf8 "api\repos\$env:GITHUB_REPOSITORY\releases\latest"
+            Start-Process python -ArgumentList '-m','http.server','8799','--directory','api' -WindowStyle Hidden
+            $env:GW_ATUALIZACOES_API = 'http://127.0.0.1:8799'
+          }
+          gh release download "v$env:DE" -R $env:GITHUB_REPOSITORY -p "*Instalador-Windows.exe" -D antigo
+          $inst = (Get-ChildItem antigo\*.exe)[0].FullName
+          Start-Process $inst -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\GW Apps Edition Videos\GW Apps Edition Videos.exe"
+          Start-Process $exe
+          $e = $null; for ($i = 0; $i -lt 120 -and -not $e; $i++) { Start-Sleep 2; $e = Estado }
+          if (-not $e) { Mostrar-Logs; throw "o app $env:DE não abriu" }
+          "app aberto na versão $($e.versao)"
+          $v = Invoke-RestMethod -Method Post http://127.0.0.1:8790/api/atualizacao/verificar -Body '{}' -ContentType 'application/json'
+          "procurar: $($v | ConvertTo-Json -Depth 5 -Compress)"
+          $r = Invoke-RestMethod -Method Post http://127.0.0.1:8790/api/atualizacao/instalar -Body '{}' -ContentType 'application/json'
+          "atualizar: $($r | ConvertTo-Json -Compress)"
+          $fechou = $false; $nova = $null
+          for ($i = 0; $i -lt 400; $i++) {
+            Start-Sleep 2; $e = Estado
+            if (-not $e) { if (-not $fechou) { "o app fechou (instalando…)" }; $fechou = $true }
+            elseif ($fechou -and $e.versao -ne $env:DE) { $nova = $e.versao; break }
+            elseif ($i % 10 -eq 0) { "  … $($e.atualizacao | ConvertTo-Json -Compress)" }
+          }
+          Mostrar-Logs
+          if (-not $nova) { throw "o app não voltou aberto numa versão nova" }
+          "OK: o app atualizou sozinho de $env:DE para $nova e abriu de novo"
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Instalar a versão antiga, atualizar pelo app e conferir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DE: ${{ github.event.inputs.de }}
+        run: |
+          set -uo pipefail
+          APP="/Applications/GW Apps Edition Videos.app"
+          LOGS="$HOME/Library/Application Support/GW Apps Edition Videos/logs"
+          mostrar_logs() { for f in "$LOGS"/*; do [ -f "$f" ] && { echo "----- $f"; tail -80 "$f"; }; done; }
+          estado() { curl -s -m 5 http://127.0.0.1:8790/api/estado; }
+          LIMITE=$(curl -s https://api.github.com/rate_limit | python3 -c "import sys,json;print(json.load(sys.stdin)['resources']['core']['remaining'])")
+          echo "pedidos sem login que ainda cabem na API do GitHub: $LIMITE"
+          if [ "$LIMITE" -lt 10 ]; then
+            mkdir -p "api/repos/$GITHUB_REPOSITORY/releases"
+            gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "api/repos/$GITHUB_REPOSITORY/releases/latest"
+            (python3 -m http.server 8799 --directory api >/dev/null 2>&1 &)
+            export GW_ATUALIZACOES_API=http://127.0.0.1:8799
+          fi
+          gh release download "v$DE" -R "$GITHUB_REPOSITORY" -p "*Mac-AppleSilicon.dmg" -D antigo || exit 1
+          MNT=$(mktemp -d)
+          hdiutil attach -nobrowse -quiet -mountpoint "$MNT" antigo/*.dmg || exit 1
+          ditto "$MNT"/*.app "$APP" && hdiutil detach -quiet "$MNT"
+          xattr -dr com.apple.quarantine "$APP" 2>/dev/null
+          # abre direto pelo executável (assim o app herda o GW_ATUALIZACOES_API, se tiver)
+          ("$APP/Contents/MacOS/GW Apps Edition Videos" >/dev/null 2>&1 &)
+          E=""; for i in $(seq 1 120); do sleep 2; E=$(estado); [ -n "$E" ] && break; done
+          [ -z "$E" ] && { mostrar_logs; echo "o app $DE não abriu"; exit 1; }
+          echo "app aberto na versão $(echo "$E" | python3 -c "import sys,json;print(json.load(sys.stdin)['versao'])")"
+          echo "procurar: $(curl -s -X POST -d '{}' http://127.0.0.1:8790/api/atualizacao/verificar)"
+          echo "atualizar: $(curl -s -X POST -d '{}' http://127.0.0.1:8790/api/atualizacao/instalar)"
+          FECHOU=""; NOVA=""
+          for i in $(seq 1 400); do
+            sleep 2; E=$(estado)
+            if [ -z "$E" ]; then [ -z "$FECHOU" ] && echo "o app fechou (instalando…)"; FECHOU=1; continue; fi
+            V=$(echo "$E" | python3 -c "import sys,json;print(json.load(sys.stdin)['versao'])")
+            if [ -n "$FECHOU" ] && [ "$V" != "$DE" ]; then NOVA=$V; break; fi
+            [ $((i % 10)) -eq 0 ] && echo "  … $(echo "$E" | python3 -c "import sys,json;print(json.load(sys.stdin).get('atualizacao'))")"
+          done
+          mostrar_logs
+          ls -la /Applications | grep -i "GW Apps" || true
+          [ -z "$NOVA" ] && { echo "o app não voltou aberto numa versão nova"; exit 1; }
+          echo "OK: o app atualizou sozinho de $DE para $NOVA e abriu de novo"
