@@ -233,6 +233,10 @@ ATUALIZAÇÕES AUTOMÁTICAS
   "Versão X disponível" no menu da esquerda: clique em "Atualizar". Ele baixa, fecha, instala por
   cima e abre de novo sozinho, no Windows e no Mac. Seus vídeos, avatares e ajustes continuam.
   Também dá para procurar na hora em Configurações > Atualizações > "Procurar agora".
+  Se uma atualização não terminar (sem internet, ou o Mac não deixar trocar o app), o app continua
+  na versão de antes e mostra o motivo no menu da esquerda, com o botão "Baixar pelo site" para
+  instalar a versão nova à mão. No Mac, se aparecer o aviso de "Gerenciamento de Apps", libere o
+  GW Apps Edition Videos em Ajustes do Sistema > Privacidade e Segurança > Gerenciamento de Apps.
   (Só funciona a partir da versão 2.3: quem está numa versão anterior instala a versão mais nova
   uma vez, por cima, pelo instalador/.dmg. Nada se perde.)
 

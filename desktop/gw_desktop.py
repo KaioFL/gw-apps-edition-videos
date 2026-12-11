@@ -106,6 +106,11 @@ def _porta_livre(porta):
     try:
         if os.name == "nt":
             s.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", -5), 1)
+        else:
+            # igual ao servidor do painel (allow_reuse_address): no Mac, a porta fica uns 30 s "esperando"
+            # depois que o app fecha (por exemplo, ao atualizar). Sem isso o app abria em outra porta e o
+            # painel parecia perder as preferências (favoritos, pasta aberta…), que são guardadas por porta.
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind(("127.0.0.1", porta))
         return True
     except OSError:

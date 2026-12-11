@@ -23,7 +23,7 @@ import trilhas  # noqa: E402
 import atualizador  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.6"
+VERSAO = "2.7"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -95,6 +95,7 @@ cfg["automacao"] = {k: cfg.get("automacao", {}).get(k, v) for k, v in AUTOMACAO_
 cfg["chip_video"] = bool(cfg.get("chip_video", True))
 editor.USAR_CHIP = sys.platform == "darwin" and cfg["chip_video"]
 # app de Intel aberto num Mac com chip M (pelo Rosetta): funciona, mas é bem mais lento e quente
+atualizador.configurar(DADOS)          # logs da atualização e aviso se a última não terminou
 ROSETTA = sys.platform == "darwin" and atualizador.platform.machine() != "arm64" and atualizador.mac_com_chip_m()
 # 2.1: apagar o vídeo depois de postado (para não lotar o disco)
 LIMPEZA_PADRAO = {"ligada": False, "quando": "todas", "o_que": "tudo"}
@@ -1453,6 +1454,9 @@ class Painel(BaseHTTPRequestHandler):
         if p == "/api/atualizacao/verificar":
             atualizador.verificar(VERSAO, forcar=True)
             return self._json({"ok": True, "atualizacao": atualizador.resumo()})
+        if p == "/api/atualizacao/pagina":      # baixar à mão (página das versões no GitHub)
+            webbrowser.open(atualizador.PAGINA)
+            return self._json({"ok": True})
         if p == "/api/atualizacao/instalar":
             if ocupado() or movendo:
                 return self._json({"ok": False, "erro": "Espere a fila de edição terminar para atualizar."}, 409)

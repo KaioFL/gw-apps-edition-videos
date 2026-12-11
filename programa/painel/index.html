@@ -2917,5 +2917,14 @@ const _sinc26=sincronizar;sincronizar=function(){_sinc26();
  legGalMarca();legPrevAgenda()};
 legGalMonta();
 </script>
+<style>.at-erro{font-size:11.5px;line-height:1.4;color:#fca5a5;margin-top:6px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}</style>
+<script>
+// ================= 2.7: atualização que não deu certo aparece no painel (com o link para baixar à mão)
+const _atDes27=atDesenha;atDesenha=function(){_atDes27();const a=S.atualizacao||{};const velho=atBox.querySelector('.at-erro');
+ const msg=(a.baixando||a.aplicando)?'':a.falha?`A última atualização não terminou: ${a.falha}`:(a.erro&&a.versao)?`O download da versão nova não deu certo (${a.erro}). Tente de novo ou baixe pelo site.`:'';
+ if(velho&&velho.dataset.m===msg)return;if(velho)velho.remove();if(!msg)return;
+ atBox.insertAdjacentHTML('beforeend',`<div class="at-erro" data-m="${esc(msg)}"><span>${esc(msg)}</span><button class="btn p" type="button" data-at-pagina="1">Baixar pelo site</button></div>`);atBox.hidden=false};
+document.addEventListener('click',e=>{if(e.target.closest('[data-at-pagina]')){e.preventDefault();api('/api/atualizacao/pagina',{})}});
+</script>
 </body>
 </html>
