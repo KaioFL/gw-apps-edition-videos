@@ -67,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DE: ${{ github.event.inputs.de }}
         run: |
-          set -uo pipefail
+          set +e -u  # o app fecha no meio do teste: comandos que falham não podem parar o script
           APP="/Applications/GW Apps Edition Videos.app"
           LOGS="$HOME/Library/Application Support/GW Apps Edition Videos/logs"
           mostrar_logs() { for f in "$LOGS"/*; do [ -f "$f" ] && { echo "----- $f"; tail -80 "$f"; }; done; }
