@@ -126,16 +126,39 @@ GUARDAR OS VÍDEOS NUM SSD OU HD EXTERNO
   No Mac, prefira um SSD formatado em APFS ou exFAT.
 
 
-APAGAR DEPOIS DE POSTAR (PARA NÃO LOTAR O DISCO)
-  Configurações > "Depois de postar" > ligue "Apagar o vídeo depois de postado". Você escolhe:
-  - quando apagar: depois de postado no Instagram E no Facebook, ou em qualquer uma das redes;
+DEPOIS DE POSTAR: GUARDAR NO GOOGLE DRIVE OU APAGAR (PARA NÃO LOTAR O DISCO)
+  Configurações > "Depois de postar" > ligue "Tirar o vídeo do computador depois de postado". Você escolhe:
+  - quando: depois de postado no Instagram E no Facebook, ou em qualquer uma das redes;
+  - para onde vai: "Guardar no Google Drive" (versão 2.8) ou "Apagar de vez".
+
+  Guardar no Google Drive:
+  - Precisa do "Google Drive para computador" (grátis, do Google) instalado e com a sua conta
+    aberta. O botão "Baixar o Google Drive" abre a página dele. Depois de instalar, clique em
+    "Procurar de novo": o app acha a pasta do Drive sozinho (no Windows normalmente G:\Meu Drive;
+    no Mac fica em Finder > Google Drive).
+  - O vídeo pronto vai para Meu Drive > GW Edition Videos > (pasta do avatar). Se já existir um
+    com o mesmo nome, o novo vira "nome (2).mp4": nada é sobrescrito.
+  - Ligue "Levar também as cenas gravadas" se quiser guardar as cenas junto (pasta
+    "nome - cenas"). Elas ocupam bem mais espaço: a conta grátis do Google tem 15 GB.
+  - O app copia para a pasta do Drive, confere a cópia e só então tira do computador as cenas,
+    os arquivos de edição e o pronto. Quem manda para a nuvem é o próprio Google Drive (mesmo
+    sem internet na hora: ele envia quando a conexão voltar).
+  - Se o Google Drive estiver fechado ou não instalado, o vídeo fica esperando aqui ("Aguarda
+    Drive" na lista) e vai sozinho quando o Drive aparecer. Nada é apagado antes de estar no Drive.
+  - Dá para usar outra pasta no lugar do Drive (um HD de arquivo, por exemplo): "Escolher outra
+    pasta…". Essa escolha é só deste computador (não vai junto ao exportar as configurações).
+  - No histórico (tela Postagens > "Ver histórico"), o botão "Mostrar" abre o vídeo no Drive.
+
+  Apagar de vez:
   - o que apagar: tudo (cenas e vídeo pronto) ou só as cenas e arquivos de edição (o pronto fica
-    em _Prontos).
-  Ao marcar a postagem, aparece um aviso "vai ser apagado em 12 s" com o botão Desfazer.
-  Depois disso o vídeo some de vez (não vai para a Lixeira) e entra no histórico: a tela
-  Postagens mostra quantos foram postados e apagados e quanto espaço foi liberado
-  ("Ver histórico"). Vídeos que já estavam postados antes de ligar a opção só são apagados se
-  você clicar em "Apagar agora os N vídeos já postados".
+    em _Prontos). Apagado assim some de vez (não vai para a Lixeira).
+
+  Nos dois casos, ao marcar a postagem aparece um aviso de 12 s com o botão Desfazer, e o vídeo
+  entra no histórico da tela Postagens (quantos foram postados e quanto espaço foi liberado).
+  Vídeos que já estavam postados antes de ligar a opção só vão se você clicar no botão
+  "Guardar no Drive agora" (ou "Apagar agora") nas Configurações.
+  Quem já usava "apagar depois de postar" numa versão antiga continua apagando até escolher
+  "Guardar no Google Drive".
 
 
 ESTILOS SALVOS

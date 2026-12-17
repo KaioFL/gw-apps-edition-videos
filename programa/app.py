@@ -23,7 +23,7 @@ import trilhas  # noqa: E402
 import atualizador  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.7"
+VERSAO = "2.8"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -98,8 +98,14 @@ editor.USAR_CHIP = sys.platform == "darwin" and cfg["chip_video"]
 atualizador.configurar(DADOS)          # logs da atualização e aviso se a última não terminou
 ROSETTA = sys.platform == "darwin" and atualizador.platform.machine() != "arm64" and atualizador.mac_com_chip_m()
 # 2.1: apagar o vídeo depois de postado (para não lotar o disco)
-LIMPEZA_PADRAO = {"ligada": False, "quando": "todas", "o_que": "tudo"}
-cfg["limpeza"] = {k: cfg.get("limpeza", {}).get(k, v) for k, v in LIMPEZA_PADRAO.items()}
+# 2.8: em vez de apagar, guardar no Google Drive (destino "drive"); "cenas_drive" leva também as cenas gravadas
+LIMPEZA_PADRAO = {"ligada": False, "quando": "todas", "o_que": "tudo", "destino": "drive", "cenas_drive": False}
+_limp_salva = cfg.get("limpeza", {})
+cfg["limpeza"] = {k: _limp_salva.get(k, v) for k, v in LIMPEZA_PADRAO.items()}
+if "destino" not in _limp_salva and _limp_salva.get("ligada"):
+    cfg["limpeza"]["destino"] = "apagar"      # quem já apagava continua apagando até escolher o Drive
+# pasta onde guardar ("" = achar o Google Drive sozinho). É deste computador: não vai junto ao exportar.
+cfg["guardar_pasta"] = str(cfg.get("guardar_pasta") or "")
 ARQ_HIST = os.path.join(DADOS, "historico.json")
 historico = ler_json(ARQ_HIST, [])
 ESPERA_APAGAR = 12        # segundos para desfazer antes de apagar de vez
@@ -111,6 +117,8 @@ estado = ler_json(ARQ_EST, {})
 for _n, _e in estado.items():
     if _e.get("status") in ("na fila", "editando"):
         _e["status"] = "novo"
+    if _e.pop("guardando", None):              # o app fechou no meio da cópia para o Drive: começa de novo
+        _e["apagar_em"] = time.time() + ESPERA_APAGAR
 
 fila = {"itens": [], "atual": None, "etapa": "", "feitos": 0, "total": 0, "cancelar": False, "log": []}
 opcoes_da_fila = {}
@@ -300,6 +308,160 @@ def garantir_raiz():
 ERRO_RAIZ = "A pasta dos vídeos não está disponível. Se ela fica num SSD ou HD externo, conecte e tente de novo."
 
 
+# ------------------------------------------------------------------ 2.8: guardar no Google Drive o que foi postado
+PASTA_NO_DRIVE = "GW Edition Videos"
+SITE_DRIVE = "https://www.google.com/drive/download/"
+NOMES_MEU_DRIVE = ("Meu Drive", "My Drive", "O meu disco", "Mi unidad", "Mon Drive", "Il mio Drive", "Meine Ablage")
+_NAO_E_MEU_DRIVE = ("compartilh", "shared", "compartid", "partag", "condivis", "geteilt", "computador", "computer",
+                    "ordinateur", "shortcut", "$recycle", "system volume")
+
+
+def _meu_drive_em(base, qualquer=False):
+    """'Meu Drive' dentro da pasta do Google Drive (o nome muda com o idioma). qualquer: aceita outro nome de pasta."""
+    for n in NOMES_MEU_DRIVE:
+        if os.path.isdir(os.path.join(base, n)):
+            return os.path.join(base, n)
+    if qualquer:
+        try:
+            for n in sorted(os.listdir(base)):
+                if (not n.startswith((".", "$")) and os.path.isdir(os.path.join(base, n))
+                        and not any(x in n.lower() for x in _NAO_E_MEU_DRIVE)):
+                    return os.path.join(base, n)
+        except OSError:
+            pass
+    return ""
+
+
+def _unidades_do_drive():
+    """Windows: letras de unidade com o nome "Google Drive" (o Drive para computador cria uma, normalmente G:)."""
+    import ctypes
+    k = ctypes.windll.kernel32
+    velho = k.SetErrorMode(1)            # sem janela de "insira um disco" em leitor de cartão vazio
+    achadas = []
+    try:
+        mascara = k.GetLogicalDrives()
+        for i in range(2, 26):
+            if not (mascara >> i) & 1:
+                continue
+            letra = f"{chr(65 + i)}:\\"
+            if k.GetDriveTypeW(letra) in (0, 1, 5):          # desconhecida, sem raiz, CD/DVD
+                continue
+            rot = ctypes.create_unicode_buffer(261)
+            if k.GetVolumeInformationW(letra, rot, 261, None, None, None, None, 0) and "google drive" in rot.value.lower():
+                achadas.append(letra)
+    finally:
+        k.SetErrorMode(velho)
+    return achadas
+
+
+def achar_google_drive(casa=None, plataforma=None):
+    """Pasta "Meu Drive" do Google Drive para computador ('' se não estiver instalado ou aberto)."""
+    casa, plataforma = casa or os.path.expanduser("~"), plataforma or sys.platform
+    if plataforma == "darwin":
+        import glob
+        for b in sorted(glob.glob(os.path.join(casa, "Library", "CloudStorage", "GoogleDrive*"))):
+            m = _meu_drive_em(b, qualquer=True)
+            if m:
+                return m
+        for b in sorted(glob.glob("/Volumes/GoogleDrive*")) if casa == os.path.expanduser("~") else []:
+            m = _meu_drive_em(b, qualquer=True)
+            if m:
+                return m
+    elif plataforma.startswith("win") and casa == os.path.expanduser("~"):
+        try:
+            for letra in _unidades_do_drive():
+                m = _meu_drive_em(letra, qualquer=True)
+                if m:
+                    return m
+        except Exception:
+            traceback.print_exc()
+    # modo "espelhar" (a pasta fica na pasta do usuário) e o Backup e Sincronização antigo
+    m = _meu_drive_em(casa)
+    if m:
+        return m
+    antigo = os.path.join(casa, "Google Drive")
+    if os.path.isdir(antigo):
+        return _meu_drive_em(antigo) or antigo
+    return ""
+
+
+_guardar = {"t": 0.0, "info": None}
+
+
+def info_guardar(forcar=False):
+    """Para onde vai o vídeo postado: {"pasta", "existe", "auto", "drive"}. Fica guardado por 20 s (achar o Drive
+    olha as unidades do computador; não é para fazer a cada atualização do painel)."""
+    if not forcar and _guardar["info"] and time.time() - _guardar["t"] < 20:
+        return _guardar["info"]
+    escolhida = cfg.get("guardar_pasta") or ""
+    if escolhida:
+        info = {"pasta": escolhida, "existe": os.path.isdir(escolhida), "auto": False, "drive": ""}
+    else:
+        d = achar_google_drive()
+        info = {"pasta": os.path.join(d, PASTA_NO_DRIVE) if d else "", "existe": bool(d), "auto": True, "drive": d}
+    _guardar.update(t=time.time(), info=info)
+    return info
+
+
+def _nome_livre(caminho):
+    """'x.mp4' se ainda não existe; senão 'x (2).mp4', 'x (3).mp4'…"""
+    if not os.path.exists(caminho):
+        return caminho
+    base, ext = os.path.splitext(caminho)
+    i = 2
+    while os.path.exists(f"{base} ({i}){ext}"):
+        i += 1
+    return f"{base} ({i}){ext}"
+
+
+def _copiar_conferido(origem, destino):
+    tmp = destino + ".copiando"
+    try:
+        shutil.copyfile(origem, tmp)
+        if os.path.getsize(tmp) != os.path.getsize(origem):
+            raise OSError("a cópia saiu incompleta")
+        os.replace(tmp, destino)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+    try:
+        shutil.copystat(origem, destino)
+    except OSError:
+        pass
+
+
+def copiar_para_guardar(pasta_destino, nome, pronto, cenas):
+    """Copia o pronto (e as cenas) para a pasta do Drive. Chame sem a trava: pode demorar. Devolve o que ficou lá."""
+    os.makedirs(pasta_destino, exist_ok=True)
+    feitos = []
+    try:
+        if pronto:
+            alvo = _nome_livre(os.path.join(pasta_destino, nome + ".mp4"))
+            _copiar_conferido(pronto, alvo)
+            feitos.append(alvo)
+        if cenas:
+            dir_cenas = _nome_livre(os.path.join(pasta_destino, nome + " - cenas"))
+            os.makedirs(dir_cenas)
+            feitos.append(dir_cenas)
+            for c in cenas:
+                _copiar_conferido(c, os.path.join(dir_cenas, os.path.basename(c)))
+    except BaseException:
+        desfazer_copias(feitos)
+        raise
+    return feitos
+
+
+def desfazer_copias(feitos):
+    for f in feitos:
+        try:
+            shutil.rmtree(f) if os.path.isdir(f) else os.remove(f)
+        except OSError:
+            pass
+
+
 def postado_completo(e):
     pg = e.get("postagens") or {}
     return all(r in pg for r in REDES) if cfg["limpeza"]["quando"] == "todas" else bool(pg)
@@ -331,8 +493,9 @@ def _tamanho(caminho):
 def resumo_historico():
     r = {}
     for h in historico:
-        x = r.setdefault(h.get("avatar") or "", {"n": 0, "instagram": 0, "facebook": 0, "liberado": 0})
+        x = r.setdefault(h.get("avatar") or "", {"n": 0, "instagram": 0, "facebook": 0, "liberado": 0, "drive": 0})
         x["n"] += 1
+        x["drive"] += 1 if h.get("guardado") else 0
         x["liberado"] += h.get("liberado", 0)
         for rede in REDES:
             if rede in (h.get("postagens") or {}):
@@ -340,10 +503,11 @@ def resumo_historico():
     return r
 
 
-def apagar_postado(n):
-    """Apaga o vídeo postado (as cenas e os arquivos de trabalho; e o pronto, se for "tudo") e guarda no histórico."""
+def apagar_postado(n, guardado=None):
+    """Tira do computador o vídeo postado (as cenas e os arquivos de trabalho; e o pronto, se for "tudo" ou se ele
+    já foi guardado no Drive) e guarda no histórico. guardado: o que ficou na pasta do Drive."""
     pasta, e, fin = pasta_video(n), estado.get(n, {}), localizar_final(n)
-    manter = cfg["limpeza"]["o_que"] == "trabalho"
+    manter = cfg["limpeza"]["o_que"] == "trabalho" and not guardado
     liberado = (_tamanho(pasta) if pasta else 0) + (os.path.getsize(fin) if os.path.isfile(fin) and not manter else 0)
     if not manter and os.path.isfile(fin):
         os.remove(fin)
@@ -351,12 +515,27 @@ def apagar_postado(n):
         shutil.rmtree(pasta)
     historico.append({"nome": n, "avatar": e.get("avatar", ""), "headline": e.get("headline", ""), "postagens": e.get("postagens", {}),
                       "editado_em": e.get("editado_em", ""), "apagado_em": time.strftime("%Y-%m-%d %H:%M"),
-                      "pronto_mantido": bool(manter and os.path.isfile(fin)), "liberado": liberado})
+                      "pronto_mantido": bool(manter and os.path.isfile(fin)), "liberado": liberado,
+                      **({"guardado": guardado[0], "guardado_tudo": guardado} if guardado else {})})
     del historico[:-3000]
     gravar_json(ARQ_HIST, historico)
     estado.pop(n, None)
     gravar_json(ARQ_EST, estado)
     return liberado
+
+
+def _hora():
+    return time.strftime("%H:%M:%S")
+
+
+def _registrar(txt):
+    fila["log"].append(f"{_hora()} {txt}")
+    del fila["log"][:-200]
+
+
+def _pode_tirar(n, e):
+    return (cfg["limpeza"]["ligada"] and postado_completo(e) and not na_fila("editar", n)
+            and not na_fila("silencio", n) and not movendo and raiz_ok())
 
 
 def limpar_postados():
@@ -368,17 +547,74 @@ def limpar_postados():
             e = estado.get(n)
             if not e or not e.get("apagar_em"):
                 continue
-            if (not cfg["limpeza"]["ligada"] or not postado_completo(e) or na_fila("editar", n)
-                    or na_fila("silencio", n) or movendo or not raiz_ok()):
+            if not _pode_tirar(n, e):
                 e.pop("apagar_em", None)
+                e.pop("esperando_drive", None)
+                continue
+            if cfg["limpeza"]["destino"] != "drive":
+                try:
+                    lib = apagar_postado(n)
+                    _registrar(f"Postado e apagado: vídeo {n} (liberou {lib / 1e6:.0f} MB)")
+                except OSError as ex:
+                    e["apagar_em"] = agora + 30
+                    _registrar(f"Não consegui apagar o vídeo {n} agora ({ex.strerror or ex}). Tento de novo em 30 s.")
+                continue
+            ja = [f for f in e.get("guardado_ja") or [] if os.path.exists(f)]
+            if ja:
+                # já foi copiado numa tentativa anterior; só falta tirar do computador
+                try:
+                    lib = apagar_postado(n, guardado=ja)
+                    _registrar(f"Postado e guardado no Drive: vídeo {n} (liberou {lib / 1e6:.0f} MB no computador)")
+                except OSError as ex:
+                    e["apagar_em"] = agora + 30
+                    _registrar(f"Não consegui tirar o vídeo {n} do computador ({ex.strerror or ex}). Tento de novo em 30 s.")
+                continue
+            e.pop("guardado_ja", None)
+            g = info_guardar(forcar=True)
+            if not g["existe"]:
+                # Drive fechado, sem internet não importa (ele sobe depois); aqui é a pasta que não está no computador
+                if not e.get("esperando_drive"):
+                    _registrar(f"Vídeo {n}: esperando o Google Drive aparecer no computador para guardar." if g["auto"]
+                         else f"Vídeo {n}: a pasta onde guardar não está disponível ({g['pasta']}). Tento de novo a cada minuto.")
+                e["esperando_drive"], e["apagar_em"] = True, agora + 60
+                continue
+            e.pop("apagar_em", None)
+            e.pop("esperando_drive", None)
+            e["guardando"] = True
+            fin, pasta = localizar_final(n), pasta_video(n)
+            pronto = fin if os.path.isfile(fin) else None
+            # sem o pronto, leva as cenas: nada se perde
+            cenas = editor.listar_cenas(pasta) if pasta and (cfg["limpeza"]["cenas_drive"] or not pronto) else []
+            av = avatar_por_id(e.get("avatar"))
+            destino = os.path.join(g["pasta"], av["pasta"]) if av else g["pasta"]
+        try:
+            if not pronto and not cenas:
+                raise OSError("não achei o vídeo pronto nem as cenas")
+            feitos = copiar_para_guardar(destino, n, pronto, cenas)
+        except OSError as ex:
+            with trava:
+                e = estado.get(n)
+                if e:
+                    e.pop("guardando", None)
+                    e["apagar_em"] = time.time() + 60
+            _registrar(f"Não consegui guardar o vídeo {n} no Drive ({ex.strerror or ex}). Tento de novo em 1 min.")
+            continue
+        with trava:
+            e = estado.get(n)
+            if not e or not _pode_tirar(n, e):
+                # mudou de ideia no meio (desmarcou a postagem, mandou editar de novo…): a cópia sai e o vídeo fica
+                if e:
+                    e.pop("guardando", None)
+                desfazer_copias(feitos)
                 continue
             try:
-                lib = apagar_postado(n)
-                fila["log"].append(f"{time.strftime('%H:%M:%S')} Postado e apagado: vídeo {n} (liberou {lib / 1e6:.0f} MB)")
+                lib = apagar_postado(n, guardado=feitos)
+                _registrar(f"Postado e guardado no Drive: vídeo {n} (liberou {lib / 1e6:.0f} MB no computador)")
             except OSError as ex:
-                e["apagar_em"] = agora + 30
-                fila["log"].append(f"{time.strftime('%H:%M:%S')} Não consegui apagar o vídeo {n} agora ({ex.strerror or ex}). Tento de novo em 30 s.")
-            del fila["log"][:-200]
+                # já está no Drive; só falta apagar daqui (um arquivo aberto, por exemplo). Tenta de novo sem copiar outra vez.
+                e.pop("guardando", None)
+                e["guardado_ja"], e["apagar_em"] = feitos, time.time() + 30
+                _registrar(f"Guardei o vídeo {n}, mas não consegui tirar do computador ({ex.strerror or ex}). Tento de novo em 30 s.")
 
 
 def _itens_da_raiz(r):
@@ -644,7 +880,8 @@ def lista_videos():
             "avisos": e.get("avisos", []), "duracao": e.get("duracao"), "erro": e.get("erro", ""),
             "editado_em": e.get("editado_em", ""), "editado_data": editado_data,
             "postado_em": e.get("postado_em", ""), "postagens": e.get("postagens", {}),
-            "apagar_em": max(1, round(e["apagar_em"] - time.time())) if e.get("apagar_em") else 0, "headline": e.get("headline", ""),
+            "apagar_em": max(1, round(e["apagar_em"] - time.time())) if e.get("apagar_em") and not e.get("esperando_drive") else 0,
+            "guardando": bool(e.get("guardando")), "esperando_drive": bool(e.get("esperando_drive")), "headline": e.get("headline", ""),
             "musica": e.get("musica", ""), "musica_usada": e.get("musica_usada", ""),
             "cta": e.get("cta", ""), "cta_ini": e.get("cta_ini"), "cta_fim": e.get("cta_fim"), "setas": e.get("setas", []),
             "base": (f"/midia/base/{quote(d)}.mp4?t={int(os.path.getmtime(base))}") if tem_base else None,
@@ -932,6 +1169,7 @@ def vigia():
     while True:
         time.sleep(2)
         try:
+            info_guardar()
             limpar_postados()
             if cfg["automacao"]["vigiar"] and not movendo:
                 varrer_entrada()
@@ -1299,7 +1537,7 @@ class Painel(BaseHTTPRequestHandler):
                              "restantes": len(fila["itens"]), "feitos": fila["feitos"], "total": fila["total"],
                              "log": fila["log"][-14:]},
                     "estilos": cfg["estilos"], "automacao": cfg["automacao"], "entrada": pasta_entrada(),
-                    "migracao": migracao, "limpeza": cfg["limpeza"], "historico": resumo_historico(),
+                    "migracao": migracao, "limpeza": cfg["limpeza"], "historico": resumo_historico(), "guardar": info_guardar(),
                     "chip": {**editor.info_chip(), "rosetta": ROSETTA},
                     "movendo": bool(movendo), "atualizacao": atualizador.resumo(),
                 }
@@ -1454,6 +1692,41 @@ class Painel(BaseHTTPRequestHandler):
         if p == "/api/atualizacao/verificar":
             atualizador.verificar(VERSAO, forcar=True)
             return self._json({"ok": True, "atualizacao": atualizador.resumo()})
+        if p == "/api/guardar":                 # 2.8: pasta do Google Drive onde guardar os postados
+            d = self._corpo()
+            acao = d.get("acao")
+            if acao == "escolher":
+                if not ao_escolher_pasta:
+                    c = str(d.get("caminho") or "").strip().strip('"')
+                    if not c:
+                        return self._json({"ok": False, "sem_dialogo": True})
+                else:
+                    g = info_guardar()
+                    c = ao_escolher_pasta(g["pasta"] if g["existe"] else os.path.expanduser("~"))
+                    if not c:
+                        return self._json({"ok": False, "cancelado": True})
+                c = os.path.normpath(os.path.abspath(os.path.expanduser(c)))
+                rc = os.path.normcase(os.path.normpath(raiz())) + os.sep
+                if (os.path.normcase(c) + os.sep).startswith(rc) or rc.startswith(os.path.normcase(c) + os.sep):
+                    return self._json({"ok": False, "erro": "Escolha uma pasta fora da pasta dos vídeos do programa."}, 400)
+                if not os.path.isdir(c):
+                    return self._json({"ok": False, "erro": "Não achei essa pasta."}, 400)
+                with trava:
+                    cfg["guardar_pasta"] = c
+                    gravar_json(ARQ_CFG, cfg)
+            elif acao == "auto":
+                with trava:
+                    cfg["guardar_pasta"] = ""
+                    gravar_json(ARQ_CFG, cfg)
+            elif acao == "abrir":
+                g = info_guardar(forcar=True)
+                if not g["existe"]:
+                    return self._json({"ok": False, "erro": "A pasta do Drive não está no computador agora."}, 409)
+                os.makedirs(g["pasta"], exist_ok=True)
+                abrir_no_sistema(g["pasta"])
+            elif acao == "baixar":
+                webbrowser.open(SITE_DRIVE)
+            return self._json({"ok": True, "guardar": info_guardar(forcar=True)})
         if p == "/api/atualizacao/pagina":      # baixar à mão (página das versões no GitHub)
             webbrowser.open(atualizador.PAGINA)
             return self._json({"ok": True})
@@ -1739,22 +2012,30 @@ class Painel(BaseHTTPRequestHandler):
                 for k, padrao in LIMPEZA_PADRAO.items():
                     if k in d:
                         v = d[k]
-                        if k == "ligada":
+                        if k in ("ligada", "cenas_drive"):
                             cfg["limpeza"][k] = bool(v)
-                        elif (k == "quando" and v in ("todas", "qualquer")) or (k == "o_que" and v in ("tudo", "trabalho")):
+                        elif ((k == "quando" and v in ("todas", "qualquer")) or (k == "o_que" and v in ("tudo", "trabalho"))
+                              or (k == "destino" and v in ("drive", "apagar"))):
                             cfg["limpeza"][k] = v
                 if not cfg["limpeza"]["ligada"]:
                     for e in estado.values():
                         e.pop("apagar_em", None)
+                        e.pop("esperando_drive", None)
+                if cfg["limpeza"]["destino"] != "drive":
+                    for e in estado.values():
+                        e.pop("esperando_drive", None)
                 gravar_json(ARQ_CFG, cfg)
                 return self._json({"ok": True, "limpeza": cfg["limpeza"]})
             if p == "/api/limpeza/cancelar":
                 for n in d.get("videos") or []:
-                    estado.get(os.path.basename(str(n)), {}).pop("apagar_em", None)
+                    e = estado.get(os.path.basename(str(n)), {})
+                    if not e.get("guardando"):
+                        e.pop("apagar_em", None)
+                        e.pop("esperando_drive", None)
                 return self._json({"ok": True})
             if p == "/api/limpeza/agora":
                 if not cfg["limpeza"]["ligada"]:
-                    return self._json({"ok": False, "erro": "Ligue a opção de apagar depois de postar primeiro."}, 400)
+                    return self._json({"ok": False, "erro": "Ligue primeiro a opção de tirar o vídeo do computador depois de postado."}, 400)
                 nomes = [n for n, e in estado.items() if pasta_video(n) and postado_completo(e) and not na_fila("editar", n)]
                 for n in nomes:
                     estado[n]["apagar_em"] = time.time()
@@ -2051,6 +2332,15 @@ class Painel(BaseHTTPRequestHandler):
                     abrir_no_sistema(pasta_transc())
                 elif alvo == "marca":
                     abrir_no_sistema(PASTA_MARCA)
+                elif alvo == "guardado":
+                    n = os.path.basename(str(d.get("video") or ""))
+                    h = next((x for x in reversed(historico) if x.get("nome") == n and x.get("guardado")), None)
+                    if not h:
+                        return self._json({"ok": False, "erro": "Não achei esse vídeo no histórico."}, 404)
+                    if not os.path.exists(h["guardado"]):
+                        return self._json({"ok": False, "erro": "Não achei o vídeo no Drive deste computador. Ele pode ter sido movido, "
+                                                                "ou o Google Drive está fechado."}, 404)
+                    abrir_no_sistema(h["guardado"], selecionar=True)
                 elif alvo == "video" and pasta_video(d.get("video")):
                     abrir_no_sistema(pasta_video(d.get("video")))
                 elif os.path.isdir(raiz()):

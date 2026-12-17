@@ -802,6 +802,17 @@ body.tem-sel .apagar-toast{bottom:86px}
 .card.vai-apagar .lnome .nome{text-decoration:line-through;text-decoration-color:var(--err)}
 .estado.apagando{color:var(--err);background:var(--err-s)}
 .estado.apagando i{animation:pulsa 1s ease-in-out infinite}
+.estado.drive{color:#7cc4ff;background:rgba(96,165,250,.12)}
+.estado.drive i{animation:pulsa 1.2s ease-in-out infinite}
+.estado.drive.esp{color:var(--amarelo);background:rgba(251,191,36,.1)}
+.card.vai-drive{opacity:.7}
+.apagar-toast.drive{background:var(--sup2);border-color:rgba(96,165,250,.45)}
+.apagar-toast.drive b{color:#7cc4ff}
+.pasta-card.nuvem .disco{background:rgba(96,165,250,.14);color:#7cc4ff}
+.pc-tx b.tx{font:600 14px var(--tit);word-break:normal}
+.asec .lin small{display:block;color:var(--mut);font-size:12px;margin-top:2px;font-weight:400}
+.hq .btn{margin-left:6px;padding:2px 8px;font-size:11.5px}
+#hCorpo .hl{grid-template-columns:minmax(0,1fr) auto auto minmax(150px,auto)}
 .vazio.sem-pasta{border-color:var(--err)}
 .disco-g{width:84px;height:84px;border-radius:22px;display:grid;place-items:center;background:var(--err-s);color:var(--err);flex:none}
 .disco-g svg{width:42px;height:42px}
@@ -2587,27 +2598,48 @@ const qtdPostadosParaApagar=()=>(S.videos||[]).filter(p=>{const pg=p.postagens||
 
 // ---------- menu lateral: "Configurações"
 $('ladoAuto').innerHTML=ICO_ENG+'<span class="nm">Configurações</span><span class="pilula" id="autoPil"></span>';
-$('ladoAuto').title='Pasta dos vídeos (SSD externo), apagar depois de postar, pasta de entrada, estilo de cada avatar';
+$('ladoAuto').title='Pasta dos vídeos (SSD externo), guardar no Google Drive depois de postar, pasta de entrada, estilo de cada avatar';
 const _lado20=ladoDesenha;ladoDesenha=function(){_lado20();const pl=$('autoPil');if(!pl)return;
  if(S.raiz&&S.raiz_existe===false){pl.textContent='pasta desconectada';pl.className='pilula err'}
- else if((S.limpeza||{}).ligada){pl.textContent='apaga postados';pl.className='pilula'}};
+ else if((S.limpeza||{}).ligada){const dr=S.limpeza.destino==='drive',ok=(S.guardar||{}).existe;
+  pl.textContent=dr?(ok?'guarda no Drive':'Drive não encontrado'):'apaga postados';pl.className='pilula'+(dr&&!ok?' err':'')}};
 
 // ---------- Configurações
-const _aDes20=aDesenha;aDesenha=function(){_aDes20();$('aTitulo').textContent='Configurações';const L=S.limpeza||{},n=qtdPostadosParaApagar();
+const _aDes20=aDesenha;aDesenha=function(){_aDes20();$('aTitulo').textContent='Configurações';const L=S.limpeza||{},n=qtdPostadosParaApagar(),dr=L.destino==='drive';
  $('aCorpo').insertAdjacentHTML('afterbegin',`
  <section class="asec"><h3>Onde salvar os vídeos</h3><p>Os vídeos, os prontos (_Prontos), as transcrições e a pasta de entrada ficam aqui. Pode ser um SSD ou HD externo.</p>
   <div class="pasta-card ${S.raiz_existe?'':'off'}"><span class="disco">${ICO_DISCO}</span><div class="pc-tx"><b>${esc(S.raiz||'')}</b><small id="cfgEspaco">${S.raiz_existe?'Vendo o espaço livre…':'Desconectada ou não encontrada. Se for um SSD externo, conecte.'}</small><span class="barrinha larga"><i id="cfgBarra"></i></span></div></div>
   <div class="acoes" style="margin-top:10px"><button class="btn p pri" data-cfg="escolher">Escolher outra pasta…</button><button class="btn p" data-cfg="abrir-raiz" ${S.raiz_existe?'':'disabled'}>Abrir a pasta</button></div></section>
- <section class="asec"><h3>Depois de postar</h3><p>Apaga o vídeo sozinho quando você marca que ele foi postado, para não lotar o computador (nem o SSD). O que foi postado continua no histórico da tela Postagens.</p>
-  <div class="lin"><label for="lLigada"><b>Apagar o vídeo depois de postado</b></label><label class="sw"><input type="checkbox" id="lLigada" ${L.ligada?'checked':''}><i></i></label></div>
+ <section class="asec"><h3>Depois de postar</h3><p>Quando você marca que o vídeo foi postado, ele sai do computador sozinho (e do SSD), para não lotar. O que foi postado continua no histórico da tela Postagens.</p>
+  <div class="lin"><label for="lLigada"><b>Tirar o vídeo do computador depois de postado</b></label><label class="sw"><input type="checkbox" id="lLigada" ${L.ligada?'checked':''}><i></i></label></div>
   <div id="lOpcoes" class="${L.ligada?'':'apagado'}">
-   <div class="pilha"><span class="l">Apagar quando estiver postado em</span><div class="seg cheio" data-limpeza="quando"><button data-v="todas" class="${L.quando!=='qualquer'?'on':''}">Instagram e Facebook</button><button data-v="qualquer" class="${L.quando==='qualquer'?'on':''}">Qualquer uma das redes</button></div></div>
+   <div class="pilha"><span class="l">Quando estiver postado em</span><div class="seg cheio" data-limpeza="quando"><button data-v="todas" class="${L.quando!=='qualquer'?'on':''}">Instagram e Facebook</button><button data-v="qualquer" class="${L.quando==='qualquer'?'on':''}">Qualquer uma das redes</button></div></div>
+   <div class="pilha"><span class="l">Para onde vai</span><div class="seg cheio" data-limpeza="destino"><button data-v="drive" class="${dr?'on':''}">Guardar no Google Drive</button><button data-v="apagar" class="${dr?'':'on'}">Apagar de vez</button></div></div>
+   ${dr?guardarHTML():`
    <div class="pilha"><span class="l">O que apagar</span><div class="seg cheio" data-limpeza="o_que"><button data-v="tudo" class="${L.o_que!=='trabalho'?'on':''}">Tudo (cenas e vídeo pronto)</button><button data-v="trabalho" class="${L.o_que==='trabalho'?'on':''}">Só as cenas e arquivos de edição</button></div>
     <div class="dica" style="margin:0">${L.o_que==='trabalho'?'O vídeo pronto fica em _Prontos (ele é bem menor que as cenas originais). O vídeo sai da lista do programa.':'Some tudo: as cenas originais, os arquivos de edição e o vídeo pronto.'}</div></div>
-   <div class="aviso-cfg">Apagado assim não vai para a Lixeira: some de vez. Depois de marcar a postagem, você tem 12 segundos para clicar em <b>Desfazer</b>.</div>
-   ${L.ligada&&n?`<button class="btn p" data-cfg="limpar-agora">Apagar agora os ${n} vídeo${n>1?'s':''} já postado${n>1?'s':''}</button>`:''}
+   <div class="aviso-cfg">Apagado assim não vai para a Lixeira: some de vez. Depois de marcar a postagem, você tem 12 segundos para clicar em <b>Desfazer</b>.</div>`}
+   ${L.ligada&&n?`<button class="btn p" data-cfg="limpar-agora">${dr?'Guardar no Drive agora':'Apagar agora'} os ${n} vídeo${n>1?'s':''} já postado${n>1?'s':''}</button>`:''}
   </div></section>`);
  carregaEspaco()};
+const ICO_NUVEM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"/><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5"/></svg>';
+function guardarHTML(){const G=S.guardar||{},L=S.limpeza||{};
+ const tit=G.existe?`<b>${esc(G.pasta)}</b>`:`<b class="tx">${G.auto?'Não encontrei o Google Drive neste computador':'A pasta escolhida não está disponível'}</b>`;
+ const sub=G.existe?(G.auto?'Achei o Google Drive. O vídeo pronto vem para cá e o próprio Drive manda para a nuvem.':'Pasta escolhida por você.')
+  :(G.auto?'Instale o Google Drive para computador e entre na sua conta. O app acha a pasta sozinho. Até lá, os vídeos postados ficam esperando aqui.':esc(G.pasta)+' · conecte o disco ou escolha outra pasta.');
+ return `<div class="pasta-card nuvem ${G.existe?'':'off'}"><span class="disco">${ICO_NUVEM}</span><div class="pc-tx">${tit}<small>${sub}</small></div></div>
+  <div class="acoes" style="margin-top:4px">${!G.existe&&G.auto?'<button class="btn p pri" data-guardar="baixar">Baixar o Google Drive</button><button class="btn p" data-guardar="procurar">Procurar de novo</button>':''}${G.existe?'<button class="btn p" data-guardar="abrir">Abrir a pasta</button>':''}<button class="btn p" data-guardar="escolher">Escolher outra pasta…</button>${G.auto?'':'<button class="btn p" data-guardar="auto">Voltar para o Google Drive</button>'}</div>
+  <div class="lin"><label for="lCenas"><b>Levar também as cenas gravadas</b><small>Ocupam bem mais espaço no Drive (a conta grátis tem 15 GB). Desligado, vai só o vídeo pronto.</small></label><label class="sw"><input type="checkbox" id="lCenas" ${L.cenas_drive?'checked':''}><i></i></label></div>
+  <div class="dica" style="margin:0">Fica em <b>Meu Drive › GW Edition Videos</b>, numa pasta para cada avatar. Depois que o vídeo é copiado, as cenas e os arquivos de edição saem do computador. Ao marcar a postagem, você tem 12 segundos para clicar em <b>Desfazer</b>.</div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-guardar]');if(!b)return;e.preventDefault();const acao=b.dataset.guardar;b.disabled=true;
+ let r=await api('/api/guardar',{acao});
+ if(r.sem_dialogo){const c=await dlg('Pasta onde guardar',{texto:'Cole o caminho da pasta (por exemplo, a do Google Drive).',campo:(S.guardar||{}).pasta||'',ok:'Usar esta pasta'});
+  r=c?await api('/api/guardar',{acao,caminho:c}):{ok:false,cancelado:true}}
+ b.disabled=false;if(r.guardar)S.guardar=r.guardar;
+ if(r.ok===false&&r.erro)dlg(r.erro,{cancelar:null});
+ else if(acao==='procurar'){aviso(S.guardar.existe?'Achei o Google Drive.':'Ainda não encontrei o Google Drive. Ele precisa estar instalado e aberto.',!S.guardar.existe);avisoSome(4000)}
+ else if(acao==='baixar'){aviso('Abri a página do Google Drive no navegador. Depois de instalar e entrar na conta, clique em Procurar de novo.');avisoSome(7000)}
+ if($('aJanela').classList.contains('on'))aDesenha();ladoDesenha()});
 async function carregaEspaco(){const r=await api('/api/espaco');const el=$('cfgEspaco');if(!el||!r.existe)return;
  el.textContent=`${gb(r.livre)} livres de ${gb(r.total)} · ${r.videos} vídeo${r.videos===1?'':'s'} no programa`;
  const usado=Math.round(100*(1-r.livre/Math.max(1,r.total)));$('cfgBarra').style.width=usado+'%';$('cfgBarra').classList.toggle('cheio',usado>90)}
@@ -2624,12 +2656,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cfg]
  if(k==='abrir-raiz'){const r=await api('/api/abrir',{alvo:'raiz'});if(r.ok===false)dlg(r.erro,{cancelar:null});return}
  if(k==='tentar'){b.disabled=true;await carregar();b.disabled=false;if(S.raiz_existe){aviso('Pasta encontrada.');avisoSome(2500)}return}
  if(k==='limpar-agora'){const n=qtdPostadosParaApagar();
-  if(!await dlg(`Apagar agora ${n} vídeo${n>1?'s':''} já postado${n>1?'s':''}?`,{texto:'Eles somem de vez (não vão para a Lixeira). O histórico de postagem continua na tela Postagens.',ok:'Apagar',perigo:true}))return;
-  const r=await api('/api/limpeza/agora',{});if(!r.ok){dlg(r.erro,{cancelar:null});return}aviso(`Apagando ${r.videos.length} vídeo${r.videos.length===1?'':'s'}…`);avisoSome(4000);setTimeout(()=>carregar().then(()=>aDesenha()),4000)}});
+  const dr=(S.limpeza||{}).destino==='drive',pl=n>1?'s':'';
+  if(!await dlg(dr?`Guardar agora no Drive ${n} vídeo${pl} já postado${pl}?`:`Apagar agora ${n} vídeo${pl} já postado${pl}?`,dr?{texto:'Eles vão para a pasta do Google Drive e saem do computador. O histórico de postagem continua na tela Postagens.',ok:'Guardar no Drive'}:{texto:'Eles somem de vez (não vão para a Lixeira). O histórico de postagem continua na tela Postagens.',ok:'Apagar',perigo:true}))return;
+  const r=await api('/api/limpeza/agora',{});if(!r.ok){dlg(r.erro,{cancelar:null});return}aviso(`${dr?'Levando para o Drive':'Apagando'} ${r.videos.length} vídeo${r.videos.length===1?'':'s'}…`);avisoSome(4000);setTimeout(()=>carregar().then(()=>aDesenha()),4000)}});
 $('aCorpo').addEventListener('click',async e=>{const b=e.target.closest('[data-limpeza] button');if(!b)return;const k=b.closest('[data-limpeza]').dataset.limpeza;
- const r=await api('/api/limpeza',{[k]:b.dataset.v});if(r.ok)S.limpeza=r.limpeza;aDesenha()});
-$('aCorpo').addEventListener('change',async e=>{if(e.target.id!=='lLigada')return;const on=e.target.checked;
- if(on&&!await dlg('Apagar os vídeos depois de postados?',{texto:'Quando você marcar que um vídeo foi postado, ele é apagado de vez do computador (não vai para a Lixeira), 12 segundos depois. Dá para desfazer nesse tempo.',ok:'Ligar',perigo:true})){e.target.checked=false;return}
+ if(k==='destino'&&b.dataset.v==='apagar'&&S.limpeza.destino!=='apagar'&&S.limpeza.ligada&&!await dlg('Apagar de vez em vez de guardar no Drive?',{texto:'Os vídeos postados vão sumir do computador sem ficar guardados em lugar nenhum (não vão para a Lixeira).',ok:'Apagar de vez',perigo:true}))return;
+ const r=await api('/api/limpeza',{[k]:b.dataset.v});if(r.ok)S.limpeza=r.limpeza;aDesenha();ladoDesenha()});
+$('aCorpo').addEventListener('change',async e=>{if(e.target.id!=='lCenas')return;const r=await api('/api/limpeza',{cenas_drive:e.target.checked});if(r.ok)S.limpeza=r.limpeza;aDesenha()});
+$('aCorpo').addEventListener('change',async e=>{if(e.target.id!=='lLigada')return;const on=e.target.checked,dr=(S.limpeza||{}).destino==='drive',G=S.guardar||{};
+ if(on&&!await dlg(dr?'Guardar os vídeos no Google Drive depois de postados?':'Apagar os vídeos depois de postados?',dr?{texto:'Quando você marcar que um vídeo foi postado, ele vai para a pasta do Google Drive 12 segundos depois e sai do computador. Dá para desfazer nesse tempo.'+(G.existe?'':'\n\nAinda não encontrei o Google Drive neste computador: até você instalar, os vídeos postados ficam esperando aqui.'),ok:'Ligar'}:{texto:'Quando você marcar que um vídeo foi postado, ele é apagado de vez do computador (não vai para a Lixeira), 12 segundos depois. Dá para desfazer nesse tempo.',ok:'Ligar',perigo:true})){e.target.checked=false;return}
  const r=await api('/api/limpeza',{ligada:on});if(r.ok)S.limpeza=r.limpeza;aDesenha();ladoDesenha()});
 
 // ---------- marcar postagem: avisa e dá para desfazer antes de apagar
@@ -2644,17 +2679,21 @@ const AP={nomes:[],fim:0,t:null};
 const apToast=document.createElement('div');apToast.className='apagar-toast';apToast.hidden=true;apToast.setAttribute('role','status');
 apToast.innerHTML='<span class="ap-ic">🗑</span><span class="ap-tx"></span><button class="btn p" id="apDesfaz">Desfazer</button>';document.body.appendChild(apToast);
 function avisoApagar(nomes,seg){aviso('');AP.nomes=[...new Set([...AP.nomes,...nomes])];AP.fim=Date.now()+seg*1000;apToast.hidden=false;apToast.classList.remove('feito');clearInterval(AP.t);
+ const dr=(S.limpeza||{}).destino==='drive';apToast.classList.toggle('drive',dr);apToast.querySelector('.ap-ic').textContent=dr?'☁️':'🗑';
  const passo=()=>{const s=Math.max(0,Math.ceil((AP.fim-Date.now())/1000)),q=AP.nomes.length,quem=q===1?`Vídeo ${AP.nomes[0]}`:`${q} vídeos`;
-  if(s>0){apToast.querySelector('.ap-tx').innerHTML=`${esc(quem)} postado${q>1?'s':''}: ${q>1?'vão':'vai'} ser apagado${q>1?'s':''} em <b>${s}</b> s`;return}
-  clearInterval(AP.t);apToast.classList.add('feito');apToast.querySelector('.ap-tx').textContent=`${quem} apagado${q>1?'s':''} para liberar espaço.`;AP.nomes=[];
+  if(s>0){apToast.querySelector('.ap-tx').innerHTML=dr?`${esc(quem)} postado${q>1?'s':''}: ${q>1?'vão':'vai'} para o Google Drive em <b>${s}</b> s`:`${esc(quem)} postado${q>1?'s':''}: ${q>1?'vão':'vai'} ser apagado${q>1?'s':''} em <b>${s}</b> s`;return}
+  clearInterval(AP.t);apToast.classList.add('feito');apToast.querySelector('.ap-tx').textContent=dr?`${quem} indo para o Google Drive. Depois ${q>1?'saem':'sai'} do computador.`:`${quem} apagado${q>1?'s':''} para liberar espaço.`;AP.nomes=[];
   setTimeout(()=>{if(!AP.nomes.length)apToast.hidden=true;carregar()},3500)};
  passo();AP.t=setInterval(passo,250)}
 $('apDesfaz').onclick=async()=>{const nomes=AP.nomes;if(!nomes.length){apToast.hidden=true;return}clearInterval(AP.t);AP.nomes=[];apToast.hidden=true;
- await api('/api/limpeza/cancelar',{videos:nomes});aviso(`Certo, não vou apagar ${nomes.length===1?'o vídeo '+nomes[0]:'esses vídeos'}. A postagem continua marcada.`);avisoSome(4000);carregar()};
+ await api('/api/limpeza/cancelar',{videos:nomes});aviso(`Certo, ${nomes.length===1?'o vídeo '+nomes[0]+' fica':'esses vídeos ficam'} no computador. A postagem continua marcada.`);avisoSome(4000);carregar()};
 
 // ---------- lista: vídeo que vai ser apagado
-const _linha20=linha;linha=function(p,i){let h=_linha20(p,i);
- if(p.apagar_em)h=h.replace('class="card linha','class="card linha vai-apagar').replace('<span class="estado pronto"><i></i>Pronto</span>',`<span class="estado apagando"><i></i>Apaga em ${p.apagar_em}s</span>`);return h};
+const _linha20=linha;linha=function(p,i){let h=_linha20(p,i);const PR='<span class="estado pronto"><i></i>Pronto</span>';
+ if(p.guardando)h=h.replace('class="card linha','class="card linha vai-drive').replace(PR,'<span class="estado drive" title="Copiando o vídeo para a pasta do Google Drive"><i></i>Indo pro Drive</span>');
+ else if(p.esperando_drive)h=h.replace(PR,'<span class="estado drive esp" title="Postado. Vai para o Google Drive assim que ele estiver instalado e aberto neste computador."><i></i>Aguarda Drive</span>');
+ else if(p.apagar_em&&(S.limpeza||{}).destino==='drive')h=h.replace('class="card linha','class="card linha vai-drive').replace(PR,`<span class="estado drive" title="Vai para o Google Drive e sai do computador"><i></i>Drive em ${p.apagar_em}s</span>`);
+ else if(p.apagar_em)h=h.replace('class="card linha','class="card linha vai-apagar').replace(PR,`<span class="estado apagando"><i></i>Apaga em ${p.apagar_em}s</span>`);return h};
 
 // ---------- pasta dos vídeos indisponível (ex.: SSD desconectado)
 const _des20=desenhar;desenhar=function(){_des20();if(primeira||!S.raiz||S.raiz_existe!==false)return;
@@ -2662,24 +2701,26 @@ const _des20=desenhar;desenhar=function(){_des20();if(primeira||!S.raiz||S.raiz_
  if(g.innerHTML.indexOf('sem-pasta')<0||g.dataset.h!==h){g.innerHTML=h;g.dataset.h=h}};
 
 // ---------- Postagens: histórico do que foi postado e apagado
-function hTile(){const H=S.historico||{},n=Object.values(H).reduce((s,x)=>s+x.n,0),lib=Object.values(H).reduce((s,x)=>s+(x.liberado||0),0);
- return n?`<button class="ptile hist" data-hist="1" title="Ver o histórico"><b>${n}</b><span>postado${n>1?'s':''} e apagado${n>1?'s':''} · ${gb(lib)} liberados</span><span class="ver-h">Ver histórico →</span></button>`:''}
+function hTile(){const H=S.historico||{},n=Object.values(H).reduce((s,x)=>s+x.n,0),lib=Object.values(H).reduce((s,x)=>s+(x.liberado||0),0),nd=Object.values(H).reduce((s,x)=>s+(x.drive||0),0);
+ const tx=nd===n?`postado${n>1?'s':''} e guardado${n>1?'s':''} no Drive`:nd?`postado${n>1?'s':''} · ${nd} no Drive`:`postado${n>1?'s':''} e apagado${n>1?'s':''}`;
+ return n?`<button class="ptile hist" data-hist="1" title="Ver o histórico"><b>${n}</b><span>${tx} · ${gb(lib)} liberados</span><span class="ver-h">Ver histórico →</span></button>`:''}
 const _pDes20=pDesenha;pDesenha=function(forca){_pDes20(forca);if(ABA!=='p')return;const H=S.historico||{};
  const t=hTile(),pr=$('pResumo');let el=pr.querySelector('.hist');
  if(t&&(!el||el.outerHTML!==t)){if(el)el.remove();pr.insertAdjacentHTML('beforeend',t)}else if(!t&&el)el.remove();
  pr.classList.toggle('cinco',!!t);
- document.querySelectorAll('#pGrade .pcard[data-pav]').forEach(c=>{const x=H[c.dataset.pav],f=c.querySelector('.phist');const tx=x&&x.n?`${x.n} já postado${x.n>1?'s':''} e apagado${x.n>1?'s':''} (${gb(x.liberado||0)} liberados)`:'';
+ document.querySelectorAll('#pGrade .pcard[data-pav]').forEach(c=>{const x=H[c.dataset.pav],f=c.querySelector('.phist');const tx=x&&x.n?(x.drive?`${x.n} já postado${x.n>1?'s':''} (${x.drive} no Drive · ${gb(x.liberado||0)} liberados)`:`${x.n} já postado${x.n>1?'s':''} e apagado${x.n>1?'s':''} (${gb(x.liberado||0)} liberados)`):'';
   if(!tx){if(f)f.remove();return}if(f){if(f.textContent!==tx)f.textContent=tx;return}c.insertAdjacentHTML('beforeend',`<button class="phist" data-hist="${esc(c.dataset.pav)}">${tx}</button>`)})};
 const hJ=document.createElement('div');hJ.className='janela';hJ.id='hJanela';hJ.setAttribute('aria-hidden','true');
 hJ.innerHTML='<div class="folha hfolha" role="dialog" aria-labelledby="hTitulo"><div class="folha-h"><h2 id="hTitulo">Histórico de postagens</h2><span class="sp"></span><button class="btn fantasma" id="hFechar">Fechar</button></div><div class="hcorpo" id="hCorpo"></div></div>';
 document.body.appendChild(hJ);
 const hFecha=()=>{hJ.classList.remove('on');hJ.setAttribute('aria-hidden','true');document.body.style.overflow=''};
-$('hFechar').onclick=hFecha;hJ.addEventListener('mousedown',e=>{if(e.target===hJ)hFecha()});
+$('hFechar').onclick=hFecha;
+hJ.addEventListener('click',async e=>{const b=e.target.closest('[data-hguard]');if(!b)return;const r=await api('/api/abrir',{alvo:'guardado',video:b.dataset.hguard});if(r.ok===false)dlg(r.erro,{cancelar:null})});hJ.addEventListener('mousedown',e=>{if(e.target===hJ)hFecha()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hJ.classList.contains('on'))hFecha()});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-hist]');if(!b)return;const filtro=b.dataset.hist==='1'?null:b.dataset.hist;
  const r=await api('/api/historico');let L=r.itens||[];if(filtro!==null)L=L.filter(x=>(x.avatar||'')===filtro&&(filtro===''||avDe(filtro))||(filtro===''&&!avDe(x.avatar)));
  const a=filtro?avDe(filtro):null;$('hTitulo').textContent=a?`Histórico de ${a.nome}`:filtro===''?'Histórico · sem avatar':'Histórico de postagens';
- $('hCorpo').innerHTML=L.length?L.map(x=>{const av=avDe(x.avatar);return `<div class="hl"><div class="htx"><b>${esc(x.nome)}</b><small>${esc((x.headline||'').split('\n')[0]||'sem headline')}</small></div>${!a&&av?`<span class="avtag" style="--c:${esc(av.cor)}"><i ${av.foto?`style="background-image:url('${esc(av.foto)}')"`:''}></i>${esc(av.nome)}</span>`:'<span></span>'}<span class="redes">${REDES.map(([rr,nm])=>`<span class="rede ${rr} ${(x.postagens||{})[rr]?'on':''}" title="${(x.postagens||{})[rr]?'Postado no '+nm+' em '+dataPost(x.postagens[rr]):'Não postado no '+nm}">${ICO_REDE[rr]}</span>`).join('')}</span><small class="hq">apagado em ${esc(dataPost(x.apagado_em))}${x.pronto_mantido?' · pronto mantido':''}</small></div>`}).join(''):'<div class="pvazio">Nada por aqui ainda.</div>';
+ $('hCorpo').innerHTML=L.length?L.map(x=>{const av=avDe(x.avatar);return `<div class="hl"><div class="htx"><b>${esc(x.nome)}</b><small>${esc((x.headline||'').split('\n')[0]||'sem headline')}</small></div>${!a&&av?`<span class="avtag" style="--c:${esc(av.cor)}"><i ${av.foto?`style="background-image:url('${esc(av.foto)}')"`:''}></i>${esc(av.nome)}</span>`:'<span></span>'}<span class="redes">${REDES.map(([rr,nm])=>`<span class="rede ${rr} ${(x.postagens||{})[rr]?'on':''}" title="${(x.postagens||{})[rr]?'Postado no '+nm+' em '+dataPost(x.postagens[rr]):'Não postado no '+nm}">${ICO_REDE[rr]}</span>`).join('')}</span><small class="hq">${x.guardado?`no Drive desde ${esc(dataPost(x.apagado_em))}<button class="btn p" data-hguard="${esc(x.nome)}" title="Mostrar o vídeo na pasta do Google Drive">Mostrar</button>`:`apagado em ${esc(dataPost(x.apagado_em))}${x.pronto_mantido?' · pronto mantido':''}`}</small></div>`}).join(''):'<div class="pvazio">Nada por aqui ainda.</div>';
  hJ.classList.add('on');hJ.setAttribute('aria-hidden','false');document.body.style.overflow='hidden'});
 
 </script>
