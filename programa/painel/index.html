@@ -1260,6 +1260,15 @@ function sincronizar(){
  const ab=+SIL.abaixo_fala_db;$('s_limiar_txt').textContent=ab<=13?'Forte: corta silêncio, barulho de fundo e até respiros. Pode encostar em falas bem baixas.':ab>=26?'Leve: corta só o silêncio quase total.':'Média: corta silêncio e barulhos baixos (ambiente, chiado), mantém o finzinho das palavras.'}
 let tSalvar=null,tSil=null;
 function salvar(){sincronizar();clearTimeout(tSalvar);tSalvar=setTimeout(()=>api('/api/opcoes',{opcoes:OP}),300)}
+// 2.9: ajuste mudado fora do painel (pela API ou pela automação) entra no painel, para ele não mandar o valor antigo de volta.
+// Só troca o que você não mexeu aqui desde a última leitura; o campo em que você está digitando fica como está.
+let OP_SRV={};
+function opDeFora(){
+ const srv=S.opcoes||{},js=v=>JSON.stringify(v),foco=document.activeElement,mud=[];
+ for(const k of Object.keys(srv)){if(js(srv[k])===js(OP_SRV[k]))continue;if(js(OP[k])===js(OP_SRV[k])||OP[k]===undefined){OP[k]=srv[k];mud.push(k)}}
+ OP_SRV=JSON.parse(JSON.stringify(srv));if(!mud.length)return;
+ document.querySelectorAll('[data-op]').forEach(el=>{const k=el.dataset.op;if(!mud.includes(k)||el===foco||el.classList.contains('seg'))return;if(el.type==='checkbox')el.checked=!!OP[k];else el.value=OP[k]});
+ if(mud.includes('musica_modo'))$('variar').checked=OP.musica_modo==='variar';sincronizar()}
 function salvarSil(){sincronizar();clearTimeout(tSil);tSil=setTimeout(async()=>{await api('/api/silencio/opcoes',{opcoes:SIL});if(Z.video)zReanalisar()},450)}
 document.querySelectorAll('[data-op]').forEach(el=>{const k=el.dataset.op;
  if(el.classList.contains('seg'))el.querySelectorAll('button').forEach(b=>b.onclick=()=>{OP[k]=NUMERICOS.has(k)?+b.dataset.v:b.dataset.v;salvar()});
@@ -1358,7 +1367,8 @@ function desenhar(){
 async function carregar(){
  const r=await api('/api/estado'+(!primeira&&S.h?'?h='+S.h:''));if(r.ok===false){aviso(r.erro,true);return}if(r.igual){if(!assinatura)desenhar();return}S=r;
  sincronizaUploadAvatar();
- if(primeira){OP={...S.opcoes};SIL={...S.silencio};
+ if(!primeira)opDeFora();
+ if(primeira){OP={...S.opcoes};SIL={...S.silencio};OP_SRV=JSON.parse(JSON.stringify(S.opcoes||{}));
   document.querySelectorAll('select[data-lista]').forEach(s=>s.innerHTML=(S[s.dataset.lista]||[]).map(f=>`<option>${esc(f)}</option>`).join(''));
   $('musica_id').innerHTML='<optgroup label="Trilhas do programa">'+(S.trilhas||[]).map(t=>`<option value="${esc(t.id)}">${esc(t.nome)}</option>`).join('')+'</optgroup>'+
    ((S.musicas||[]).length?'<optgroup label="Suas músicas">'+S.musicas.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('')+'</optgroup>':'');
@@ -2064,7 +2074,8 @@ const ICO={
  sem:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'};
 const nomeEstilo=id=>((S.estilos||[]).find(e=>e.id===id)||{}).nome||'';
 const estiloDaPasta=()=>{const a=avDe(PASTA);return a&&a.estilo?(S.estilos||[]).find(e=>e.id===a.estilo)||null:null};
-const igualOp=o=>Object.keys(o).every(k=>JSON.stringify(o[k])===JSON.stringify(OP[k]));
+const OP_GLOBAIS=new Set(['leg_correcoes']),opDoEstilo=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>!OP_GLOBAIS.has(k)));
+const igualOp=o=>Object.keys(opDoEstilo(o)).every(k=>JSON.stringify(o[k])===JSON.stringify(OP[k]));
 const faltam=()=>visiveis().filter(p=>p.status==='novo'||p.status==='erro');
 const bolaAv=(a,cls)=>`<span class="${cls}" style="--c:${esc(a.cor)}${a.foto?`;background-image:url('${esc(a.foto)}')`:''}">${a.foto?'':esc(iniciais(a.nome))}</span>`;
 
@@ -2120,7 +2131,7 @@ function estiloUI(){const L=S.estilos||[],s=$('estiloSel'),a=avDe(PASTA),es=esti
  $('estiloMais').hidden=!L.length;
  const av=$('estiloAviso');av.hidden=!es;
  if(es)av.innerHTML=`Os vídeos de <b>${esc(a.nome)}</b> saem sempre com o estilo <b>${esc(es.nome)}</b>. O que você mudar aqui fica salvo nele.`}
-function carregaEstilo(es){Object.assign(OP,es.opcoes);preencher();salvar();hlTodas();ctaTodas();assinatura='';desenhar()}
+function carregaEstilo(es){Object.assign(OP,opDoEstilo(es.opcoes));preencher();salvar();hlTodas();ctaTodas();assinatura='';desenhar()}
 function carregaEstiloDaPasta(){const es=estiloDaPasta();if(es&&!igualOp(es.opcoes))carregaEstilo(es)}
 $('estiloSel').onchange=async e=>{const id=e.target.value,es=(S.estilos||[]).find(x=>x.id===id),a=avDe(PASTA);
  if(a){await api('/api/avatar/editar',{id:a.id,estilo:id});a.estilo=id;if(es)carregaEstilo(es);await carregar();
@@ -2409,7 +2420,7 @@ function nAbrir(grupos){if(NV.enviando){$('nJanela').classList.add('on');return}
  setTimeout(()=>(nTodos().length?$('nCriar'):$('nDrop')).focus(),60)}
 async function nFechar(){if(NV.enviando){aviso('Espere o envio terminar: falta pouco.');avisoSome(3000);return}
  const j=$('nJanela');j.classList.remove('on');j.setAttribute('aria-hidden','true');document.body.style.overflow=''}
-function nDesenha(){const fs=nTodos(),V=nVideos(),a=avDe(NV.avatar),es=a&&a.estilo?(S.estilos||[]).find(e=>e.id===a.estilo):null,ops=es?{...OP,...es.opcoes}:OP;
+function nDesenha(){const fs=nTodos(),V=nVideos(),a=avDe(NV.avatar),es=a&&a.estilo?(S.estilos||[]).find(e=>e.id===a.estilo):null,ops=es?{...OP,...opDoEstilo(es.opcoes)}:OP;
  $('nDrop').classList.toggle('compacto',fs.length>0);$('nDropT').textContent=fs.length?'Adicionar mais arquivos':'Arraste os vídeos para cá';
  $('nArqs').hidden=!fs.length;
  $('nArqs').innerHTML=fs.length?`<div class="nlista">${fs.slice(0,60).map((f,i)=>`<div class="narq" style="animation-delay:${Math.min(i,10)*25}ms"><span class="nic">🎬</span><span class="nnm">${esc(f.name)}</span><span class="ntm">${tamanho(f.size)}</span><button class="nx" data-nx="${i}" aria-label="Tirar ${esc(f.name)}" title="Tirar da lista">✕</button></div>`).join('')}${fs.length>60?`<div class="dica" style="padding:6px 12px">e mais ${fs.length-60}…</div>`:''}</div>`:'';

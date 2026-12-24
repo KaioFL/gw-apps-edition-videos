@@ -23,7 +23,7 @@ import trilhas  # noqa: E402
 import atualizador  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.8"
+VERSAO = "2.9"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -52,6 +52,7 @@ def _preparar_dados():
 _preparar_dados()
 REDES = ("instagram", "facebook")
 PRONTOS, TRANSC, LIXEIRA, ENTRADA = "_Prontos", "_Transcricoes", "_lixeira", "_Entrada"
+GLOBAIS = {"leg_correcoes"}  # ajustes que valem para todos os vídeos: estilo não guarda nem troca
 EXT_TRANSC = (".mp3", ".mp4", ".m4a", ".wav", ".mov", ".webm", ".aac", ".ogg", ".mkv", ".flac")
 
 trava = threading.RLock()
@@ -262,7 +263,8 @@ def opcoes_do_video(nome):
     a = avatar_por_id(avatar_do_video(nome))
     es = estilo_por_id(a.get("estilo")) if a else None
     if es:
-        o.update({k: v for k, v in es["opcoes"].items() if k in editor.PADRAO})
+        # as correções automáticas da legenda valem para todos os vídeos: o estilo não troca
+        o.update({k: v for k, v in es["opcoes"].items() if k in editor.PADRAO and k not in GLOBAIS})
     return o
 
 
@@ -2088,7 +2090,7 @@ class Painel(BaseHTTPRequestHandler):
                 nome = " ".join(str(d.get("nome", "")).split())[:40]
                 if not nome:
                     return self._json({"ok": False, "erro": "Dê um nome para o estilo."}, 400)
-                ops = {k: v for k, v in (d.get("opcoes") or cfg["opcoes"]).items() if k in editor.PADRAO}
+                ops = {k: v for k, v in (d.get("opcoes") or cfg["opcoes"]).items() if k in editor.PADRAO and k not in GLOBAIS}
                 es = estilo_por_id(d.get("id")) or next((x for x in cfg["estilos"] if x["nome"].lower() == nome.lower()), None)
                 if es:
                     es.update(nome=nome, opcoes=ops)
