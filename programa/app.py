@@ -24,7 +24,7 @@ import atualizador  # noqa: E402
 import slideshow  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.11"
+VERSAO = "2.12"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -1605,7 +1605,7 @@ class Painel(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "erro": "Slideshow não encontrado."}, 404)
             nome = os.path.basename(pasta)
             return self._json({"ok": True, "video": nome, "dados": slideshow.ler(pasta), "avatar": avatar_do_video(nome) or "",
-                               "estilos": slideshow.ESTILOS, "tipos": slideshow.TIPOS, "fontes": slideshow.fontes(),
+                               "estilos": slideshow.ESTILOS, "tipos": slideshow.TIPOS, "fontes": slideshow.fontes(), "visuais": slideshow.VISUAIS,
                                "carrossel": len(slideshow.imagens_prontas(pasta))})
         if p == "/api/silencio/lista":
             nome = (q.get("video") or [""])[0]

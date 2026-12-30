@@ -35,7 +35,15 @@ TIPOS = {"avatar": "Pessoa", "objeto": "Objeto ou lugar", "app": "Celular com o 
 SOM_PADRAO = "@lofi"      # trilha calma, de fundo; projetos antigos com "@sala" (era um chiado) caem nela
 
 PADRAO = {"estilo": "contorno", "fonte": FONTE_PADRAO, "tamanho": 62, "segundos": 4.2, "musica": SOM_PADRAO, "volume": -24,
-          "slides": [], "legenda_post": "", "codigo": "", "insta": None}
+          "slides": [], "legenda_post": "", "codigo": "", "insta": None, "apoio": None}
+# visuais prontos: título, segunda linha e estilo que combinam entre si
+VISUAIS = {
+    "Montserrat": {"estilo": "contorno", "fonte": "Montserrat ExtraBold", "tamanho": 62, "apoio": {"fonte": "Montserrat ExtraBold", "tamanho": 47}},
+    "Poppins": {"estilo": "contorno", "fonte": "Poppins Bold", "tamanho": 68, "apoio": {"fonte": "Poppins Medium", "tamanho": 48}},
+    "Limpo, com caixa branca": {"estilo": "caixa", "fonte": "Inter", "tamanho": 58, "apoio": {"fonte": "Inter", "tamanho": 46}},
+    "Elegante, itálico": {"estilo": "sombra", "fonte": "DM Serif (itálica)", "tamanho": 86, "apoio": {"fonte": "Poppins Medium", "tamanho": 47}},
+    "Impacto": {"estilo": "contorno", "fonte": "Anton", "tamanho": 86, "apoio": {"fonte": "Poppins Medium", "tamanho": 48}},
+}
 SLIDE = {"foto": "", "tipo": "", "texto": "", "caixa": "", "y": None, "tamanho": None, "segundos": None,
          "print": "", "tela": None, "prompt": "", "qual_print": ""}
 
@@ -77,6 +85,8 @@ def normalizar(d):
     r["legenda_post"] = str(d.get("legenda_post") or "")[:2200]
     r["codigo"] = str(d.get("codigo") or "")[:20]
     r["insta"] = musica_insta(d.get("insta"))
+    ap = d.get("apoio") if isinstance(d.get("apoio"), dict) else {}      # segunda linha em outra fonte, menor: título e apoio
+    r["apoio"] = {"fonte": ap["fonte"], "tamanho": _num(ap.get("tamanho"), 24, 140, 50)} if ap.get("fonte") in fontes() else None
     r["slides"] = []
     for s in (d.get("slides") or [])[:MAX_SLIDES]:
         if not isinstance(s, dict):
@@ -144,7 +154,7 @@ def musica_insta(m):
     if not nome or not artista:
         return None
     return {"id": m["id"], "nome": nome, "artista": artista, "inicio": int(_num(m.get("inicio"), 0, 3600, 0)),
-            "nota": str(m.get("nota") or "")[:80], "volume": int(_num(m.get("volume"), 5, 100, 15))}
+            "nota": str(m.get("nota") or "")[:80], "volume": int(_num(m.get("volume"), 5, 100, 22))}
 
 
 def musicas_insta():
@@ -310,17 +320,30 @@ def bloco_texto(texto, estilo, fonte_nome, tam, larg_max=930):
     def largura(ln):
         return sum(regua.textlength(x, font=fonte) if k == "t" else avanco for k, x in editor._pedacos(ln))
 
-    linhas = []
-    for par in (texto or "").replace("\r", "").strip().split("\n"):
-        atual = ""
+    def quebrar(par, limite):
+        out, atual = [], ""
         for p in par.split():
             junto = (atual + " " + p).strip()
-            if not atual or largura(junto) <= larg_max * K:
+            if not atual or largura(junto) <= limite:
                 atual = junto
             else:
-                linhas.append(atual)
+                out.append(atual)
                 atual = p
-        linhas.append(atual)
+        return out + [atual]
+
+    linhas = []
+    for par in (texto or "").replace("\r", "").strip().split("\n"):
+        ls = quebrar(par, larg_max * K)
+        if len(ls) > 1:                     # linhas parecidas em vez de uma palavra sozinha no fim: a menor largura que dá o mesmo número de linhas
+            menor, maior = max(largura(p) for p in par.split()), larg_max * K
+            for _ in range(12):
+                meio = (menor + maior) / 2
+                if len(quebrar(par, meio)) <= len(ls):
+                    maior = meio
+                else:
+                    menor = meio
+            ls = quebrar(par, maior)
+        linhas += ls
     if not any(linhas):
         return None
     com_fundo = estilo in ("caixa", "faixa")
@@ -372,9 +395,17 @@ def bloco_do_slide(s, geral):
     tam = float(s.get("tamanho") or geral["tamanho"])
     if s["caixa"].strip() and not s.get("tamanho"):
         tam *= 0.87                         # na foto do app o texto é um pouco menor, para caber acima do celular
-    partes = [bloco_texto(s["texto"], geral["estilo"], geral["fonte"], tam)]
+    ap, titulo, resto = geral.get("apoio"), s["texto"], ""
+    capa = bool(geral["slides"]) and s is geral["slides"][0]
+    if ap and not s.get("tamanho") and not capa:         # a capa é toda título; no resto, a primeira linha é o título
+        titulo, _, resto = s["texto"].strip().partition("\n")
+    # texto com tamanho próprio menor que o apoio (o CTA discreto do fim) sai na fonte de apoio
+    fonte = ap["fonte"] if ap and s.get("tamanho") and tam <= ap["tamanho"] else geral["fonte"]
+    partes = [bloco_texto(titulo, geral["estilo"], fonte, tam)]
+    if resto.strip():
+        partes.append(bloco_texto(resto, geral["estilo"], ap["fonte"], ap["tamanho"], 900))
     if s["caixa"].strip():
-        partes.append(bloco_texto(s["caixa"], "caixa", geral["fonte"], tam * 0.78, 880))
+        partes.append(bloco_texto(s["caixa"], "caixa", ap["fonte"] if ap else geral["fonte"], ap["tamanho"] * 0.86 if ap else tam * 0.78, 880))
     partes = [p for p in partes if p]
     if not partes:
         return None

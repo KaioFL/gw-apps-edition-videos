@@ -107,6 +107,7 @@ FONTES_HEADLINE = {
     "Poppins Medium": "Poppins-Medium.ttf",
     "Anton": "Anton-Regular.ttf",
     "Bebas Neue": "BebasNeue-Regular.ttf",
+    "DM Serif (itálica)": "DMSerifDisplay-Italic.ttf",
     "Inter": "Inter-SemiBold.otf",
     "Lora (serifa)": "Lora-Variable.ttf",
 }

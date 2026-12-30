@@ -3055,7 +3055,7 @@ sJ.innerHTML=`<div class="folha sfolha" role="dialog" aria-labelledby="sTitulo">
     <div class="spr"><button class="btn pri" id="siPlay">▶ Ouvir com as fotos</button><span id="siAviso" role="status"></span></div>
     <div class="silista" id="siLista" role="listbox" aria-label="Músicas"></div>
     <div class="scampo"><label for="siIni">Começa em</label><div class="sfaixa"><input type="range" id="siIni" min="0" max="320" step="1"><span class="v" id="siIniV"></span></div></div>
-    <div class="scampo"><label for="siVol">Volume no post</label><div class="sfaixa"><input type="range" id="siVol" min="5" max="100" step="1"><span class="v" id="siVolV"></span></div></div>
+    <div class="scampo"><label for="siVol">Volume da música <em style="font-style:normal;color:var(--fraco);font-weight:400">(o que você ouve aqui)</em></label><div class="sfaixa"><input type="range" id="siVol" min="5" max="100" step="1"><span class="v" id="siVolV"></span></div><small id="siVolI" style="color:var(--mut)"></small></div>
     <details><summary>Adicionar outra música</summary><form id="siNova"><input type="text" name="nome" placeholder="Nome da música" aria-label="Nome da música" maxlength="80"><input type="text" name="artista" placeholder="Artista" aria-label="Artista" maxlength="80"><input type="text" name="link" placeholder="Link do YouTube" aria-label="Link do YouTube"><button class="btn">Adicionar</button></form></details>
    </div></div>
  </div>
@@ -3097,6 +3097,7 @@ function sTira(){$('sTira').innerHTML=SL.d.slides.map((s,i)=>`<div class="sitem 
 function sRodape(){const L=SL.d.slides,t=L.reduce((a,s)=>a+(+(s.segundos||SL.d.segundos)),0),sem=L.filter(s=>!s.foto).length;
  $('sResumo').textContent=L.length?`${L.length} slide${L.length>1?'s':''} · ${num(t.toFixed(1))} s${sem?` · falta${sem>1?'m':''} ${sem} foto${sem>1?'s':''}`:''}`:'Nenhuma foto ainda';
  $('sMontar').disabled=!L.length||!!sem;$('sCarr').hidden=!(SL.meta&&SL.meta.carrossel)}
+const sVisual=d=>Object.entries(SL.meta.visuais||{}).find(([,v])=>v.estilo===d.estilo&&v.fonte===d.fonte&&v.tamanho===d.tamanho&&d.apoio&&v.apoio.fonte===d.apoio.fonte&&v.apoio.tamanho===d.apoio.tamanho)?.[0];
 function sForma(){const s=sAt(),d=SL.d,op=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('');
  const um=s?`<h3>Slide ${SL.i+1}</h3>
   <div class="scampo"><label for="sTx">Texto</label><textarea id="sTx" data-s="texto" rows="4" placeholder="Cada linha aqui é uma linha no vídeo. Pode usar emoji 👉">${esc(s.texto)}</textarea></div>
@@ -3109,9 +3110,12 @@ function sForma(){const s=sAt(),d=SL.d,op=(o,v)=>Object.entries(o).map(([k,t])=>
   <div class="spr"><button class="btn p" id="sFt">${s.foto?'Trocar a foto':'Escolher a foto'}</button></div>
   ${s.prompt?`<details><summary style="cursor:pointer;color:var(--mut);font-size:13px">Prompt desta foto</summary><div class="sprompt">${esc(s.prompt)}</div><button class="btn p" data-copia="prompt">Copiar prompt</button></details>`:''}`:'<p style="color:var(--mut);margin:0">Adicione as fotos para começar.</p>';
  $('sForma').innerHTML=um+`<div class="stodos"><h3>Todos os slides</h3>
+  <div class="scampo"><label for="sVis">Visual pronto</label><select id="sVis"><option value="">Personalizado</option>${Object.keys(SL.meta.visuais||{}).map(n=>`<option ${sVisual(d)===n?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
   <div class="scampo"><span class="l">Estilo do texto</span><select id="sEst" data-g="estilo">${op(SL.meta.estilos,d.estilo)}</select></div>
   <div class="scampo"><label for="sFn">Fonte</label><select id="sFn" data-g="fonte">${SL.meta.fontes.map(f=>`<option ${f===d.fonte?'selected':''}>${esc(f)}</option>`).join('')}</select></div>
   <div class="scampo"><label for="sGt">Tamanho</label><div class="sfaixa"><input type="range" id="sGt" data-g="tamanho" min="36" max="100" step="1" value="${d.tamanho}"><span class="v">${d.tamanho}</span></div></div>
+  <div class="scampo"><label for="sF2">Fonte da segunda linha <em style="font-style:normal;color:var(--fraco);font-weight:400">(a primeira linha vira título)</em></label><select id="sF2"><option value="">Igual ao título</option>${SL.meta.fontes.map(f=>`<option ${d.apoio&&f===d.apoio.fonte?'selected':''}>${esc(f)}</option>`).join('')}</select></div>
+  ${d.apoio?`<div class="scampo"><label for="sT2">Tamanho da segunda linha</label><div class="sfaixa"><input type="range" id="sT2" min="30" max="90" step="1" value="${d.apoio.tamanho}"><span class="v">${d.apoio.tamanho}</span></div></div>`:''}
   <div class="scampo"><label for="sGs">Tempo de cada foto</label><div class="sfaixa"><input type="range" id="sGs" data-g="segundos" min="1.5" max="10" step="0.1" value="${d.segundos}"><span class="v">${num(d.segundos)} s</span></div></div>
   <div class="scampo"><label for="sMus">Som</label><div class="mus"><select id="sMus" data-g="musica">${S_SOM.map(([k,t])=>`<option value="${k}" ${k===d.musica?'selected':''}>${t}</option>`).join('')}<optgroup label="Trilhas do programa">${(S.trilhas||[]).map(t=>`<option value="${esc(t.id)}" ${t.id===d.musica?'selected':''}>${esc(t.nome)}</option>`).join('')}</optgroup>${(S.musicas||[]).length?`<optgroup label="Suas músicas">${S.musicas.map(m=>`<option value="${esc(m)}" ${m===d.musica?'selected':''}>${esc(m)}</option>`).join('')}</optgroup>`:''}</select><button class="btn p ouvir" id="sOuvir" data-de="#sMus" title="Ouvir" aria-label="Ouvir">▶</button></div></div>
   <div class="scampo" id="sVolB"><label for="sVol">Volume da música</label><div class="sfaixa"><input type="range" id="sVol" data-g="volume" min="-34" max="-10" step="1" value="${d.volume}"><span class="v">${d.volume} dB</span></div></div>
@@ -3162,8 +3166,11 @@ $('sTira').addEventListener('dragend',()=>{SL.arr=null;$('sTira').querySelectorA
 
 // ---- formulário
 $('sForma').addEventListener('input',e=>{const el=e.target,s=sAt(),g=el.dataset.g,k=el.dataset.s;
+ if(el.id==='sVis'){const v=SL.meta.visuais[el.value];if(!v)return;Object.assign(SL.d,structuredClone(v));sForma();$('sVis').focus();sMudou();return}
+ if(el.id==='sF2'){SL.d.apoio=el.value?{fonte:el.value,tamanho:SL.d.apoio?SL.d.apoio.tamanho:Math.round(SL.d.tamanho*.75)}:null;sForma();$('sF2').focus();sMudou();return}
+ if(el.id==='sT2'){SL.d.apoio.tamanho=+el.value;el.parentElement.querySelector('.v').textContent=el.value;$('sVis').value=sVisual(SL.d)||'';sMudou();return}
  if(g){SL.d[g]=el.type==='range'?+el.value:el.value;const v=el.parentElement.querySelector('.v');if(el.type==='range'&&v)v.textContent=g==='segundos'?num(el.value)+' s':g==='volume'?el.value+' dB':el.value;
-  if(g==='musica'){sSom();audio.pause()}if(g==='legenda_post'||g==='musica'||g==='volume'){sSalva();return}if(g==='segundos'){sAjustes();sSalva();sRodape();return}sMudou();return}
+  if(g==='musica'){sSom();audio.pause()}if(g==='legenda_post'||g==='musica'||g==='volume'){sSalva();return}if(g==='segundos'){sAjustes();sSalva();sRodape();return}$('sVis').value=sVisual(SL.d)||'';sMudou();return}
  if(!s)return;if(k){s[k]=el.value;if(k==='tipo'){sForma();$('sTipo').focus()}sMudou(k==='texto');return}
  if(el.id==='sY'){s.y=+el.value;sAjustes();sMudou()}if(el.id==='sTm'){s.tamanho=+el.value;sAjustes();sMudou()}if(el.id==='sSg'){s.segundos=+el.value;sAjustes();sSalva();sRodape()}});
 $('sForma').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const s=sAt();
@@ -3199,8 +3206,10 @@ const siMin=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),siO
 const siFala=m=>{if(SI.quadro)SI.quadro.contentWindow.postMessage(m,siOrigem)};
 const siOnde=id=>(SI.uso[id]||[]).filter(n=>n!==SL.video);
 function siMostra(){const m=SL.d&&SL.d.insta;$('siLista').innerHTML=SI.itens.map(x=>{const u=siOnde(x.id);return`<div class="${m&&m.id===x.id?'on':''}" role="option" aria-selected="${!!(m&&m.id===x.id)}" data-id="${esc(x.id)}"><button class="sim"><b>${esc(x.nome)}</b>, ${esc(x.artista)}<small>${esc(x.nota)}${u.length?` <em title="${esc(u.join('\n'))}">· já usada em ${u.length>1?u.length+' slideshows':esc(u[0])}</em>`:''}</small></button><button class="six" title="Tirar da lista" aria-label="Tirar ${esc(x.nome)} da lista">✕</button></div>`}).join('')||'<div class="dica" style="padding:9px">Nenhuma música na lista. Adicione abaixo.</div>';
- $('siIni').disabled=$('siVol').disabled=$('siPlay').disabled=!m;$('siIni').value=m?m.inicio:0;$('siVol').value=m?m.volume:15;siRot()}
-function siRot(){$('siIniV').textContent=siMin(+$('siIni').value);$('siVolV').textContent=$('siVol').value}
+ $('siIni').disabled=$('siVol').disabled=$('siPlay').disabled=!m;$('siIni').value=m?m.inicio:0;$('siVol').value=m?m.volume:22;siRot()}
+function siRot(){$('siIniV').textContent=siMin(+$('siIni').value);$('siVolV').textContent=$('siVol').value;
+ // a barra do Instagram segue o cubo: 15 lá sai quase mudo no computador
+ $('siVolI').innerHTML=`No Instagram, ponha a barra da música em <b>${Math.max(50,Math.min(100,Math.round(100*Math.cbrt($('siVol').value/100))))}</b>.`}
 async function siCarrega(){const r=await api('/api/musicas-insta');if(r.ok){SI.itens=r.itens;SI.uso=r.uso||{}}siMostra()}
 function siPara(){SI.tocando=false;clearTimeout(SI.tempo);siFala({acao:'parar'});$('siPlay').textContent='▶ Ouvir com as fotos'}
 async function siTocar(){const m=SL.d&&SL.d.insta;if(!m)return;audio.pause();SI.tocando=true;$('siPlay').textContent='❚❚ Parar';$('siAviso').textContent='';
