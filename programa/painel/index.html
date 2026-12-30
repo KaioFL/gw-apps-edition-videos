@@ -3011,6 +3011,14 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-at-pagina]')){e
 .scampo select{width:100%}
 .sfaixa{display:flex;align-items:center;gap:9px}.sfaixa input{flex:1;min-width:0}.sfaixa .v{min-width:46px;text-align:right;color:var(--mut);font-size:12.5px;font-variant-numeric:tabular-nums}
 .sfaixa button{font-size:11.5px;padding:3px 8px}
+.sform2{display:flex;flex-direction:column;gap:14px}
+.sitoca{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}.sitoca iframe{width:100%;height:100%;border:0;display:block}
+.silista{display:flex;flex-direction:column;gap:5px;max-height:250px;overflow:auto;scrollbar-width:thin}
+.silista>div{display:flex;align-items:center;gap:6px;border:1px solid var(--linha);border-radius:9px;background:var(--sup2)}
+.silista>div:hover{border-color:var(--linha2)}.silista>div.on{border-color:var(--roxo);box-shadow:0 0 0 1px var(--roxo)}
+.silista button{border:0;background:none;color:var(--txt);cursor:pointer;font:inherit}.silista .sim{flex:1;min-width:0;text-align:left;padding:8px 11px}
+.silista .sim b{font-weight:600}.silista .sim small{display:block;color:var(--mut);font-size:12px}.silista em{font-style:normal;color:#fcd34d}.silista .six{color:var(--fraco);padding:8px 11px}.silista .six:hover{color:var(--txt)}
+#siAviso{color:var(--mut);font-size:12.5px}#siNova{display:flex;flex-direction:column;gap:7px;margin-top:9px}.sinsta summary{cursor:pointer;font:600 13px var(--tit)}
 .stodos{border-top:1px solid var(--linha);padding-top:14px;display:flex;flex-direction:column;gap:14px}
 .stodos h3,.sforma h3{margin:0;font:700 14px var(--tit)}
 .spr{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -3022,13 +3030,13 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-at-pagina]')){e
 .scomeco[hidden],.sgrid[hidden]{display:none}
 .stag{display:inline-block;background:var(--roxo-s);color:var(--roxo-c);border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:700}
 .sprompt{white-space:pre-wrap;font-size:12px;color:var(--mut);background:var(--sup2);border:1px solid var(--linha);border-radius:8px;padding:9px 11px;margin:6px 0;max-height:150px;overflow:auto}
-@media(max-width:900px){.sgrid{grid-template-columns:1fr;overflow:auto}.sgrid>div{overflow:visible}.stira{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--linha)}.sitem{min-width:150px}.sforma{border-left:0;border-top:1px solid var(--linha)}}
+@media(max-width:900px){.sgrid{grid-template-columns:minmax(0,1fr);overflow:auto}.sgrid>div{overflow:visible}.sgrid>.stira{overflow:auto}.stira{flex-direction:row;border-right:0;border-bottom:1px solid var(--linha)}.sitem{min-width:150px}.sforma{border-left:0;border-top:1px solid var(--linha)}}
 </style>
 <script>
 // ===================== 2.10: slideshow (fotos paradas com texto, em vídeo e em imagens de carrossel) =====================
 const SL={video:null,d:null,i:0,avatar:'',cantos:false,info:null,pedido:0,rodando:false,pend:false,tSalva:null,tPrev:null,salvando:null,meta:null,arr:null};
 const EXTF=/\.(jpe?g|png|webp)$/i,S_ICO='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="16" rx="2"/><path d="M8 2h11a2 2 0 0 1 2 2v13"/><path d="m3 17 4-4 9 8"/></svg>';
-const S_SOM=[['@sala','Som de ambiente, quase mudo (como nos exemplos)'],['@nenhuma','Sem som']];
+const S_SOM=[['@nenhuma','Sem som (para pôr a música no Instagram)']];
 const sJ=document.createElement('div');sJ.className='janela';sJ.id='sJanela';sJ.setAttribute('aria-hidden','true');
 sJ.innerHTML=`<div class="folha sfolha" role="dialog" aria-labelledby="sTitulo">
  <div class="folha-h"><h2 id="sTitulo">Novo slideshow</h2><span id="sCod"></span><span class="sp"></span><select id="sAv" aria-label="Avatar deste slideshow"></select><button class="btn fantasma" id="sFechar">Fechar</button></div>
@@ -3040,7 +3048,16 @@ sJ.innerHTML=`<div class="folha sfolha" role="dialog" aria-labelledby="sTitulo">
  <div class="sgrid" id="sGrid" hidden>
   <div class="stira" id="sTira"></div>
   <div class="smeio"><div class="spalco" id="sPalco"><img id="sImg" alt="Prévia do slide"><svg id="sSvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div class="sbloco" id="sBloco" title="Arraste para subir ou descer o texto"></div><div id="sCantos"></div></div><div class="savisos" id="sAvisos" role="status"></div></div>
-  <div class="sforma" id="sForma"></div>
+  <div class="sforma"><div id="sForma" class="sform2"></div>
+   <div class="stodos sinsta" id="sInsta"><h3>Música do Instagram</h3>
+    <div class="dica" style="margin:0">Ouça com as fotos e escolha. Ela não entra no arquivo do vídeo: é a música para pôr na hora de postar.</div>
+    <div class="sitoca" id="siToca" hidden></div>
+    <div class="spr"><button class="btn pri" id="siPlay">▶ Ouvir com as fotos</button><span id="siAviso" role="status"></span></div>
+    <div class="silista" id="siLista" role="listbox" aria-label="Músicas"></div>
+    <div class="scampo"><label for="siIni">Começa em</label><div class="sfaixa"><input type="range" id="siIni" min="0" max="320" step="1"><span class="v" id="siIniV"></span></div></div>
+    <div class="scampo"><label for="siVol">Volume no post</label><div class="sfaixa"><input type="range" id="siVol" min="5" max="100" step="1"><span class="v" id="siVolV"></span></div></div>
+    <details><summary>Adicionar outra música</summary><form id="siNova"><input type="text" name="nome" placeholder="Nome da música" aria-label="Nome da música" maxlength="80"><input type="text" name="artista" placeholder="Artista" aria-label="Artista" maxlength="80"><input type="text" name="link" placeholder="Link do YouTube" aria-label="Link do YouTube"><button class="btn">Adicionar</button></form></details>
+   </div></div>
  </div>
  <div class="srodape" id="sRodape" hidden><span id="sResumo"></span><span class="sp"></span><button class="btn" id="sCarr">Abrir imagens do carrossel</button><button class="btn g pri" id="sMontar">Montar vídeo</button></div>
  <input type="file" id="sInFotos" multiple accept=".jpg,.jpeg,.png,.webp,image/*" hidden><input type="file" id="sInUma" accept=".jpg,.jpeg,.png,.webp,image/*" hidden><input type="file" id="sInPrint" accept=".jpg,.jpeg,.png,.webp,image/*" hidden>
@@ -3100,7 +3117,7 @@ function sForma(){const s=sAt(),d=SL.d,op=(o,v)=>Object.entries(o).map(([k,t])=>
   <div class="scampo" id="sVolB"><label for="sVol">Volume da música</label><div class="sfaixa"><input type="range" id="sVol" data-g="volume" min="-34" max="-10" step="1" value="${d.volume}"><span class="v">${d.volume} dB</span></div></div>
   <div class="scampo"><label for="sLeg">Legenda do post <em style="font-style:normal;color:var(--fraco);font-weight:400">(não aparece no vídeo)</em></label><textarea id="sLeg" data-g="legenda_post" rows="2">${esc(d.legenda_post)}</textarea><div><button class="btn p" data-copia="legenda">Copiar legenda</button></div></div></div>`;
  sSom();sAjustes()}
-function sSom(){const f=['@sala','@nenhuma'].includes(SL.d.musica);$('sVolB').style.display=f?'none':'';$('sOuvir').style.display=f?'none':''}
+function sSom(){const f=SL.d.musica==='@nenhuma';$('sVolB').style.display=f?'none':'';$('sOuvir').style.display=f?'none':''}
 function sAjustes(){const s=sAt();if(!s||!$('sY'))return;const d=SL.d,y=s.y??(SL.info&&SL.info.y)??40,t=s.tamanho??Math.round(d.tamanho*(s.caixa.trim()?0.87:1)),g=s.segundos??d.segundos;
  if(document.activeElement!==$('sY'))$('sY').value=y;$('sYv').textContent=s.y==null?'auto':num((+s.y).toFixed(1))+'%';if(document.activeElement!==$('sTm'))$('sTm').value=t;$('sTmv').textContent=Math.round(t);
  if(document.activeElement!==$('sSg'))$('sSg').value=g;$('sSgv').textContent=num((+g).toFixed(1))+' s';
@@ -3175,6 +3192,37 @@ $('sMontar').onclick=async()=>{const n=SL.video,semPrint=SL.d.slides.map((s,i)=>
  if(semPrint.length&&!await dlg(`Falta o print do app no slide ${semPrint.join(', ')}`,{texto:'A tela do celular vai sair como está na foto. Montar assim mesmo?',ok:'Montar assim'}))return;
  if(!await sSalvaJa())return;const r=await api('/api/editar',{videos:[n]});if(!r.ok){sErro('Não consegui montar',r.erro);return}if(!(r.adicionados||[]).length){sErro('Este slideshow já está na fila','Espere terminar.');return}
  await sFecha();irVideo(n);aviso(`Montando o slideshow ${n}. Leva menos de um minuto.`);avisoSome(5000)};
+
+// ---- 2.11: música do Instagram: só guarda qual é; toca pelo player do YouTube, com as fotos passando
+const SI={itens:[],uso:{},tocando:false,quadros:null,tempo:null,quadro:null};
+const siMin=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),siOrigem=`http://localhost:${location.port}`;
+const siFala=m=>{if(SI.quadro)SI.quadro.contentWindow.postMessage(m,siOrigem)};
+const siOnde=id=>(SI.uso[id]||[]).filter(n=>n!==SL.video);
+function siMostra(){const m=SL.d&&SL.d.insta;$('siLista').innerHTML=SI.itens.map(x=>{const u=siOnde(x.id);return`<div class="${m&&m.id===x.id?'on':''}" role="option" aria-selected="${!!(m&&m.id===x.id)}" data-id="${esc(x.id)}"><button class="sim"><b>${esc(x.nome)}</b>, ${esc(x.artista)}<small>${esc(x.nota)}${u.length?` <em title="${esc(u.join('\n'))}">· já usada em ${u.length>1?u.length+' slideshows':esc(u[0])}</em>`:''}</small></button><button class="six" title="Tirar da lista" aria-label="Tirar ${esc(x.nome)} da lista">✕</button></div>`}).join('')||'<div class="dica" style="padding:9px">Nenhuma música na lista. Adicione abaixo.</div>';
+ $('siIni').disabled=$('siVol').disabled=$('siPlay').disabled=!m;$('siIni').value=m?m.inicio:0;$('siVol').value=m?m.volume:15;siRot()}
+function siRot(){$('siIniV').textContent=siMin(+$('siIni').value);$('siVolV').textContent=$('siVol').value}
+async function siCarrega(){const r=await api('/api/musicas-insta');if(r.ok){SI.itens=r.itens;SI.uso=r.uso||{}}siMostra()}
+function siPara(){SI.tocando=false;clearTimeout(SI.tempo);siFala({acao:'parar'});$('siPlay').textContent='▶ Ouvir com as fotos'}
+async function siTocar(){const m=SL.d&&SL.d.insta;if(!m)return;audio.pause();SI.tocando=true;$('siPlay').textContent='❚❚ Parar';$('siAviso').textContent='';
+ $('siToca').hidden=false;const manda=()=>siFala({acao:'tocar',id:m.id,inicio:m.inicio,volume:m.volume});
+ if(!SI.quadro){SI.quadro=document.createElement('iframe');SI.quadro.allow='autoplay; encrypted-media';SI.quadro.title='Player do YouTube';SI.quadro.src=siOrigem+'/tocador';SI.quadro.onload=manda;$('siToca').appendChild(SI.quadro)}else manda();
+ siFotos(SL.video,0)}
+async function siFotos(v,i){clearTimeout(SI.tempo);const L=SL.d?SL.d.slides:[];if(!SI.tocando||SL.video!==v||!L.length)return;i%=L.length;
+ const r=await api('/api/slideshow/previa',{video:v,indice:i,dados:SL.d});if(!SI.tocando||SL.video!==v)return;
+ if(r.ok){$('sImg').src=r.imagem;$('sBloco').style.visibility='hidden'}SI.tempo=setTimeout(()=>siFotos(v,i+1),1000*(L[i].segundos||SL.d.segundos))}
+function siFim(){if(!SI.tocando)return;siPara();$('sBloco').style.visibility='';sPrevia()}
+addEventListener('message',e=>{if(!SI.quadro||e.source!==SI.quadro.contentWindow||e.origin!==siOrigem||!e.data.tocador)return;if(e.data.erro!=null)$('siAviso').textContent=e.data.erro==='rede'?'Sem internet para tocar a música.':'O YouTube não deixa tocar esta aqui. Tente outro link.'});
+$('siPlay').onclick=()=>SI.tocando?siFim():siTocar();
+$('siLista').addEventListener('click',async e=>{const c=e.target.closest('[data-id]');if(!c)return;const x=SI.itens.find(y=>y.id===c.dataset.id);if(!x)return;
+ if(e.target.closest('.six')){if(!await dlg(`Tirar "${x.nome}" da lista?`,{ok:'Tirar',perigo:true}))return;const r=await api('/api/musicas-insta',{acao:'tirar',id:x.id});if(r.ok)SI.itens=r.itens;siMostra();return}
+ SL.d.insta={...x,volume:(SL.d.insta||x).volume};siMostra();sSalva();siTocar();const u=siOnde(x.id);if(u.length)$('siAviso').textContent='Atenção: já usada em '+(u.length>1?u.length+' slideshows.':u[0]+'.')});
+$('siIni').oninput=siRot;$('siIni').onchange=async()=>{const m=SL.d.insta;m.inicio=+$('siIni').value;sSalva();siTocar();const r=await api('/api/musicas-insta',{acao:'inicio',id:m.id,inicio:m.inicio});if(r.ok)SI.itens=r.itens};
+$('siVol').oninput=()=>{siRot();siFala({acao:'volume',volume:+$('siVol').value})};$('siVol').onchange=()=>{SL.d.insta.volume=+$('siVol').value;sSalva()};
+$('siNova').onsubmit=async e=>{e.preventDefault();const f=e.target,r=await api('/api/musicas-insta',{acao:'nova',...Object.fromEntries(new FormData(f))});if(!r.ok){$('siAviso').textContent=r.erro;return}SI.itens=r.itens;f.reset();$('siAviso').textContent='Adicionada no começo da lista.';siMostra()};
+const _sForma211=sForma;sForma=function(){_sForma211();siMostra()};
+const _sEscolhe211=sEscolhe;sEscolhe=function(i){if(SI.tocando){siPara();$('sBloco').style.visibility=''}_sEscolhe211(i)};
+const _sFecha211=sFecha;sFecha=async function(){if(SI.tocando){siPara();$('sBloco').style.visibility=''}return _sFecha211()};$('sFechar').onclick=()=>sFecha();
+const _sAbrir211=sAbrir;sAbrir=async function(n){await _sAbrir211(n);siCarrega()};
 
 // ---- cartões da lista
 const _partes210=partes;partes=function(p){if(!p.slideshow)return _partes210(p);const s=p.slideshow,ocup=p.status==='editando'||p.status==='na fila';

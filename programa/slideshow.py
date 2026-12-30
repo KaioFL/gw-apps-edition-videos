@@ -10,7 +10,6 @@ import os
 import re
 import sys
 import json
-import wave
 import functools
 
 import numpy as np
@@ -33,10 +32,10 @@ ESTILOS = {"contorno": "Branco com contorno", "sombra": "Branco com sombra", "ca
 # estilos do Banco de Copies ("w" saiu com contorno nos vídeos de referência)
 ESTILO_DO_BANCO = {"w": "contorno", "box": "caixa", "band": "faixa"}
 TIPOS = {"avatar": "Pessoa", "objeto": "Objeto ou lugar", "app": "Celular com o app"}
-SOM_SALA = "@sala"        # chiado de ambiente quase mudo, como nos vídeos de referência
+SOM_PADRAO = "@lofi"      # trilha calma, de fundo; projetos antigos com "@sala" (era um chiado) caem nela
 
-PADRAO = {"estilo": "contorno", "fonte": FONTE_PADRAO, "tamanho": 62, "segundos": 4.2, "musica": SOM_SALA, "volume": -16,
-          "slides": [], "legenda_post": "", "codigo": ""}
+PADRAO = {"estilo": "contorno", "fonte": FONTE_PADRAO, "tamanho": 62, "segundos": 4.2, "musica": SOM_PADRAO, "volume": -24,
+          "slides": [], "legenda_post": "", "codigo": "", "insta": None}
 SLIDE = {"foto": "", "tipo": "", "texto": "", "caixa": "", "y": None, "tamanho": None, "segundos": None,
          "print": "", "tela": None, "prompt": "", "qual_print": ""}
 
@@ -72,9 +71,12 @@ def normalizar(d):
     r["tamanho"] = _num(d.get("tamanho"), 24, 140, PADRAO["tamanho"])
     r["segundos"] = _num(d.get("segundos"), 0.5, 20, PADRAO["segundos"])
     r["volume"] = _num(d.get("volume"), -40, -8, PADRAO["volume"])
-    r["musica"] = str(d.get("musica") or SOM_SALA)[:200]
+    r["musica"] = str(d.get("musica") or SOM_PADRAO)[:200]
+    if r["musica"] == "@sala":
+        r["musica"], r["volume"] = SOM_PADRAO, PADRAO["volume"]
     r["legenda_post"] = str(d.get("legenda_post") or "")[:2200]
     r["codigo"] = str(d.get("codigo") or "")[:20]
+    r["insta"] = musica_insta(d.get("insta"))
     r["slides"] = []
     for s in (d.get("slides") or [])[:MAX_SLIDES]:
         if not isinstance(s, dict):
@@ -86,6 +88,109 @@ def normalizar(d):
             "print": _foto_ok(s.get("print")), "tela": _tela_ok(s.get("tela")),
             "prompt": str(s.get("prompt") or "")[:4000], "qual_print": str(s.get("qual_print") or "")[:300]})
     return r
+
+
+# =================================================================== músicas do Instagram
+# O programa não baixa nem grava música de artista: guarda só qual é e em que ponto começa. Aqui ela toca pelo player do YouTube,
+# e no post entra a do próprio Instagram, que é a que conta como música em alta.
+ARQ_INSTA = "musicas_do_instagram.json"
+INSTA_PADRAO = [
+    ["B402rKl4bUg", "the cure", "Olivia Rodrigo", 225, "balada emocional que vai crescendo"],
+    ["l08Zw-RY__Q", "WILDFLOWER", "Billie Eilish", 139, "balada lenta, voz suave"],
+    ["d5gf9dXbPi0", "BIRDS OF A FEATHER", "Billie Eilish", 38, "doce e muito conhecida"],
+    ["UdRAXWNvjzE", "we can't be friends", "Ariana Grande", 121, "pop melancólico"],
+    ["82-jTNka3uc", "hate that i made you love me", "Ariana Grande", 67, "pop melancólico, de 2026"],
+    ["NmGGDYyJ8tU", "begged", "Olivia Rodrigo", 57, "balada"],
+    ["ngyaXb9BohU", "stupid song", "Olivia Rodrigo", 171, "balada"],
+    ["SOxmA-nKfbU", "ceilings", "Lizzy McAlpine", 133, "calma, famosa em vídeo de fotos"],
+    ["fOQ_-gZsnYQ", "back to friends", "sombr", 134, "voz masculina, melancólica"],
+    ["xy3AcmW0lrQ", "End of Beginning", "Djo", 33, "voz masculina, nostálgica"],
+    ["otzXtiodkEE", "Die On This Hill", "SIENNA SPIRO", 159, "balada forte"],
+    ["_e2zsZGYQ_g", "The End Of The World", "SIENNA SPIRO", 102, "do filme Vingadores: Doutor Destino"],
+    ["MiAoetOXKcY", "Say Yes To Heaven", "Lana Del Rey", 32, "lenta e sonhadora"],
+    ["zDOILKOOUCo", "Iris", "Goo Goo Dolls", 15, "clássico"],
+    ["yKNxeF4KMsY", "Yellow", "Coldplay", 88, "clássico"],
+    ["2PRvp-mP_q0", "drivers license", "Olivia Rodrigo", 143, "balada, primeiro sucesso dela"],
+    ["ZQFmRXgeR-s", "happier", "Olivia Rodrigo", 88, "balada calma"],
+    ["AyX_LL9nWSE", "favorite crime", "Olivia Rodrigo", 93, "balada, muito usada em edições"],
+    ["dpnTd9Dx2OM", "What Was I Made For?", "Billie Eilish", 114, "a original, cantada"],
+    ["b6WNdcZpDhQ", "when the party's over", "Billie Eilish", 39, "lenta, voz suave"],
+    ["d--DyK0wtYo", "ocean eyes", "Billie Eilish", 137, "doce e sonhadora"],
+    ["EMuUlWqKyDU", "I Love You, I'm Sorry", "Gracie Abrams", 89, "pop calmo, voz feminina"],
+    ["zLSUp53y-HQ", "cardigan", "Taylor Swift", 123, "nostálgica"],
+    ["nn_0zPAfyo8", "august", "Taylor Swift", 104, "nostálgica, muito usada em fotos"],
+    ["o_1aF54DO60", "Young and Beautiful", "Lana Del Rey", 146, "dramática, orquestra"],
+    ["m0NZ-aH0G1g", "Sailor Song", "Gigi Perez", 63, "voz e violão, muito usada em fotos"],
+    ["wGF7PswOENQ", "The Night We Met", "Lord Huron", 86, "nostálgica, muito usada em fotos"],
+    ["Oextk-If8HQ", "Somewhere Only We Know", "Keane", 112, "clássico emocional"],
+    ["NgsWGfUlwJI", "Glimpse of Us", "Joji", 163, "piano e voz, vai crescendo"],
+    ["WcKSPyhrGWc", "Falling", "Harry Styles", 148, "piano e voz"],
+    ["GAFwrXOsL68", "Space Song", "Beach House", 81, "sonhadora, muito usada em fotos"],
+    ["ImKY6TZEyrI", "Fade Into You", "Mazzy Star", 40, "lenta, anos 90"],
+    ["L4mB0WxxhW8", "Another Love", "Tom Odell", 187, "piano, vai crescendo"],
+    ["xrcMgO2fgpA", "Someone You Loved", "Lewis Capaldi", 13, "balada muito conhecida"],
+    ["k4V3Mo61fJM", "Fix You", "Coldplay", 171, "clássico, vai crescendo"],
+    ["8XZ7dKan--4", "golden hour", "JVKE", 40, "romântica, piano"],
+    ["GDND88fqt1o", "Those Eyes", "New West", 47, "romântica e calma"],
+    ["mtf7hC17IBM", "All I Want", "Kodaline", 27, "balada emocional"],
+]
+
+
+def musica_insta(m):
+    """Uma música conferida ({id do YouTube, nome, artista, início em segundos, nota, volume}) ou None."""
+    if not isinstance(m, dict) or not re.fullmatch(r"[\w-]{11}", str(m.get("id") or "")):
+        return None
+    nome, artista = (" ".join(str(m.get(k) or "").split())[:80] for k in ("nome", "artista"))
+    if not nome or not artista:
+        return None
+    return {"id": m["id"], "nome": nome, "artista": artista, "inicio": int(_num(m.get("inicio"), 0, 3600, 0)),
+            "nota": str(m.get("nota") or "")[:80], "volume": int(_num(m.get("volume"), 5, 100, 15))}
+
+
+def musicas_insta():
+    try:
+        with open(os.path.join(editor.PASTA_MUSICAS, ARQ_INSTA), encoding="utf-8") as fh:
+            L = json.load(fh)
+        if not isinstance(L, list):
+            raise ValueError
+    except (OSError, ValueError):
+        L = [dict(zip(("id", "nome", "artista", "inicio", "nota"), m)) for m in INSTA_PADRAO]
+    vistas, out = set(), []
+    for m in map(musica_insta, L):
+        if m and m["id"] not in vistas:
+            vistas.add(m["id"])
+            out.append(m)
+    return out
+
+
+def mudar_musicas_insta(acao, d):
+    """acao: nova, tirar ou inicio. Devolve a lista nova; erro de preenchimento vira RuntimeError com a frase para o painel."""
+    L = musicas_insta()
+    if acao == "nova":
+        link = str(d.get("link") or "").strip()
+        yt = re.search(r"(?:[?&]v=|youtu\.be/|/shorts/|/embed/)([\w-]{11})(?![\w-])", link)
+        m = musica_insta({**d, "id": yt.group(1) if yt else ""})
+        if not m:
+            raise RuntimeError("Preencha o nome, o artista e um link do YouTube.")
+        if any(x["id"] == m["id"] for x in L):
+            raise RuntimeError("Essa música já está na lista.")
+        ini = re.search(r"[?&]t=(\d+)", link)
+        m.update(inicio=int(ini.group(1)) if ini else m["inicio"], nota=m["nota"] or "adicionada por você")
+        L.insert(0, m)
+    elif acao == "tirar":
+        L = [x for x in L if x["id"] != d.get("id")]
+    elif acao == "inicio":
+        for x in L:
+            if x["id"] == d.get("id"):
+                x["inicio"] = int(_num(d.get("inicio"), 0, 3600, x["inicio"]))
+    else:
+        raise RuntimeError("Não entendi o pedido.")
+    os.makedirs(editor.PASTA_MUSICAS, exist_ok=True)
+    f = os.path.join(editor.PASTA_MUSICAS, ARQ_INSTA)
+    with open(f + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(L, fh, ensure_ascii=False, indent=1)
+    editor.trocar(f + ".tmp", f)
+    return L
 
 
 def eh_slideshow(pasta):
@@ -406,6 +511,14 @@ def achar_tela(foto):
           _reta(colunas.astype(float), cima.astype(float)), _reta(colunas.astype(float), baixo.astype(float))]
     if any(r is None for r in rs):
         return None
+    # entalhe (notch) no topo: no meio, a borda que aparece é a de baixo dele. O topo da tela é o das duas pontas
+    # (entre o canto arredondado e o entalhe): usa a inclinação da borda de baixo e o ponto mais alto que se repete
+    pontas = np.arange(int(X0 + 0.08 * (X1 - X0)), int(X0 + 0.92 * (X1 - X0)))
+    pontas = pontas[m[:, pontas].any(axis=0)]
+    alturas = m[:, pontas].argmax(axis=0) - rs[3][0] * pontas
+    topo = float(np.percentile(alturas, 5))
+    if (np.abs(alturas - topo) < 5).sum() >= 10 and topo < np.median(alturas) - 6:
+        rs[2] = np.array([rs[3][0], topo])
     f = 1.5                                 # um pouquinho para fora: não sobra fio branco em volta
     rs[0][1] -= f
     rs[1][1] += f
@@ -556,21 +669,6 @@ def faltando(pasta, d):
 
 
 # =================================================================== vídeo
-def _som_de_sala(dur, caminho, sr=44100):
-    """Chiado grave quase mudo (uns -36 dB), o mesmo tipo de som dos vídeos de referência."""
-    n = int(dur * sr)
-    esp = np.fft.rfft(np.random.default_rng(11).standard_normal(n))
-    f = np.fft.rfftfreq(n, 1 / sr)
-    esp *= 1 / np.sqrt(1 + (f / 260) ** 1.7) * (1 - np.exp(-(f / 55) ** 2))
-    x = np.fft.irfft(esp, n)
-    x *= 0.022 / (np.sqrt((x ** 2).mean()) + 1e-12)
-    with wave.open(caminho, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(sr)
-        w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
-
-
 def montar(pasta, saida, log=print, qualidade="alta"):
     """Desenha os slides, grava as imagens do carrossel e monta o vídeo. Devolve avisos, duração e música usada."""
     d = ler(pasta)
@@ -598,21 +696,18 @@ def montar(pasta, saida, log=print, qualidade="alta"):
     log("Preparando o som…")
     mus, filtro_som = d["musica"], ""
     fim = max(0.0, dur - 0.6)
-    if mus in trilhas.TRILHAS:
-        trilhas.gerar(mus, dur + 0.2, os.path.join(trab, "som.wav"))
-        som = ["-i", "som.wav"]
-    elif mus not in (SOM_SALA, "@nenhuma") and os.path.isfile(os.path.join(editor.PASTA_MUSICAS, os.path.basename(mus))):
-        som = ["-stream_loop", "-1", "-i", os.path.join(editor.PASTA_MUSICAS, os.path.basename(mus))]
+    arquivo = os.path.join(editor.PASTA_MUSICAS, os.path.basename(mus))
+    if mus not in trilhas.TRILHAS and mus != "@nenhuma" and not os.path.isfile(arquivo):
+        avisos.append(f"não achei a música {os.path.basename(mus)}: usei a trilha {trilhas.TRILHAS[SOM_PADRAO][0]}")
+        mus = SOM_PADRAO
+    if mus == "@nenhuma":
+        som = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
     else:
-        if mus not in (SOM_SALA, "@nenhuma"):
-            avisos.append(f"não achei a música {os.path.basename(mus)}: usei o som de ambiente")
-            mus = SOM_SALA
-        if mus == SOM_SALA:
-            _som_de_sala(dur + 0.2, os.path.join(trab, "som.wav"))
+        if mus in trilhas.TRILHAS:
+            trilhas.gerar(mus, dur + 0.2, os.path.join(trab, "som.wav"))
             som = ["-i", "som.wav"]
         else:
-            som = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
-    if mus not in (SOM_SALA, "@nenhuma"):
+            som = ["-stream_loop", "-1", "-i", arquivo]
         filtro_som = f"loudnorm=I={d['volume']}:TP=-1.5:LRA=11,afade=t=out:st={fim:.3f}:d=0.6,"
 
     log("Montando o vídeo…")

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!-- Player do YouTube numa página própria, aberta por http://localhost: o YouTube recusa tocar dentro de um endereço com números (127.0.0.1). -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Tocador</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p,iframe{width:100%;height:100%;border:0;display:block}</style></head><body><div id="p"></div><script>
+const ORIGENS=['http://127.0.0.1:'+location.port,'http://localhost:'+location.port];let P=null,pronto=false,quer=null,dono=null;
+const avisa=d=>{if(dono)parent.postMessage({tocador:1,...d},dono)};
+function faz(m){if(!pronto){quer=m;return}if(m.acao==='tocar'){P.setVolume(m.volume);P.loadVideoById({videoId:m.id,startSeconds:m.inicio})}if(m.acao==='volume')P.setVolume(m.volume);if(m.acao==='parar')P.pauseVideo()}
+addEventListener('message',e=>{if(e.source!==parent||!ORIGENS.includes(e.origin)||!e.data||!e.data.acao)return;dono=e.origin;faz(e.data)});
+window.onYouTubeIframeAPIReady=()=>{P=new YT.Player('p',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{pronto=true;if(quer)faz(quer);quer=null},onStateChange:e=>avisa({estado:e.data}),onError:e=>avisa({erro:e.data})}})};
+const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>avisa({erro:'rede'});document.head.append(s);
+</script></body></html>

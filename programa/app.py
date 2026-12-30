@@ -24,7 +24,7 @@ import atualizador  # noqa: E402
 import slideshow  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.10"
+VERSAO = "2.11"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -1416,6 +1416,22 @@ def enfileirar(tipo, chave):
 
 
 # ------------------------------------------------------------------ servidor
+def uso_das_musicas():
+    """Em quais slideshows cada música do Instagram já está, para o painel avisar quando ela se repete."""
+    uso = {}
+    try:
+        nomes = sorted(os.listdir(raiz()))
+    except OSError:
+        return uso
+    for n in nomes:
+        p = os.path.join(raiz(), n)
+        if not n.startswith(("_", ".")) and slideshow.eh_slideshow(p):
+            m = _lido(os.path.join(p, slideshow.ARQ), lambda _, p=p: slideshow.ler(p))["insta"]
+            if m:
+                uso.setdefault(m["id"], []).append(n)
+    return uso
+
+
 HOSTS = {f"127.0.0.1:{PORTA}", f"localhost:{PORTA}"}
 ORIGENS = {None, f"http://127.0.0.1:{PORTA}", f"http://localhost:{PORTA}"}
 
@@ -1528,6 +1544,11 @@ class Painel(BaseHTTPRequestHandler):
         if p in ("/", "/index.html"):
             with open(os.path.join(PASTA_PAINEL, "index.html"), "rb") as fh:
                 return self._bytes(fh.read(), "text/html; charset=utf-8")
+        if p == "/tocador":
+            with open(os.path.join(PASTA_PAINEL, "tocador.html"), "rb") as fh:
+                return self._bytes(fh.read(), "text/html; charset=utf-8")
+        if p == "/api/musicas-insta":
+            return self._json({"ok": True, "itens": slideshow.musicas_insta(), "uso": uso_das_musicas()})
         if p == "/api/ping":
             return self._json({"app": NOME_APP, "versao": VERSAO})
         if p in ("/marca", "/favicon.ico"):
@@ -1925,6 +1946,12 @@ class Painel(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "dados": slideshow.do_banco(str(d.get("lote") or ""))})
             except RuntimeError as ex:
                 return self._json({"ok": False, "erro": str(ex)}, 400)
+        if p == "/api/musicas-insta":
+            try:
+                with trava:
+                    return self._json({"ok": True, "itens": slideshow.mudar_musicas_insta(d.get("acao"), d)})
+            except RuntimeError as ex:
+                return self._json({"ok": False, "erro": str(ex)})
         if p in ("/api/slideshow/salvar", "/api/slideshow/previa"):
             pasta = pasta_video(d.get("video"))
             if not slideshow.eh_slideshow(pasta):
