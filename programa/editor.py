@@ -641,8 +641,10 @@ def transcricao_da_cena(pasta, nome, log=None):
     return ent
 
 
-def mapear_pelos_cortes(palavras, cortes, manter=None):
+def mapear_pelos_cortes(palavras, cortes, manter=None, guardar=False):
     """Leva os tempos do original para a cena cortada; palavra que caiu dentro de um corte sai.
+    `guardar` mantém todas: o corte automático só tira silêncio, então a palavra foi falada bem ao lado
+    (o ouvido costuma marcar a primeira palavra depois da pausa um pouco antes da voz).
     `manter` (trechos mantidos, já nos quadros exatos do corte) é usado quando existe: é o que
     realmente ficou no vídeo. Sem ele, calcula pelos `cortes` (cenas cortadas em versões antigas)."""
     if manter:
@@ -682,7 +684,7 @@ def mapear_pelos_cortes(palavras, cortes, manter=None):
     out = []
     for p in palavras:
         dur = max(0.01, p["e"] - p["s"])
-        if fica(p) < 0.4 * dur:
+        if not guardar and fica(p) < 0.4 * dur:
             continue
         s2, e2 = mapa(p["s"]), mapa(p["e"])
         out.append({"w": p["w"], "s": round(s2, 3), "e": round(max(e2, s2 + 0.05), 3)})
@@ -695,7 +697,9 @@ def palavras_para_edicao(pasta, nome, log=None):
     salvo = cortes_salvos(pasta, nome)
     cortes = salvo["cortes"] if salvo else []
     manter = salvo.get("manter") if salvo else None
-    return mapear_pelos_cortes(ent["asr"], cortes, manter), mapear_pelos_cortes(ent["palavras"], cortes, manter)
+    auto = bool(salvo and salvo["auto"])      # corte feito à mão pode tirar palavra de propósito
+    return (mapear_pelos_cortes(ent["asr"], cortes, manter),
+            mapear_pelos_cortes(ent["palavras"], cortes, manter, guardar=auto))
 
 
 def _distribuir(textos, s0, e0, out):

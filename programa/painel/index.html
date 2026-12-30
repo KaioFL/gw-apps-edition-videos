@@ -2978,5 +2978,219 @@ const _atDes27=atDesenha;atDesenha=function(){_atDes27();const a=S.atualizacao||
  atBox.insertAdjacentHTML('beforeend',`<div class="at-erro" data-m="${esc(msg)}"><span>${esc(msg)}</span><button class="btn p" type="button" data-at-pagina="1">Baixar pelo site</button></div>`);atBox.hidden=false};
 document.addEventListener('click',e=>{if(e.target.closest('[data-at-pagina]')){e.preventDefault();api('/api/atualizacao/pagina',{})}});
 </script>
+<style>
+/* 2.10: slideshow (fotos com texto) */
+.sfolha{width:min(1180px,100%);display:flex;flex-direction:column;max-height:calc(100vh - 40px);margin:auto 0}
+.sgrid{display:grid;grid-template-columns:172px minmax(250px,1fr) minmax(320px,400px);min-height:0;flex:1;overflow:hidden}
+.sgrid>div{overflow:auto;padding:16px;scrollbar-width:thin;scrollbar-color:var(--linha2) transparent}
+.stira{border-right:1px solid var(--linha);display:flex;flex-direction:column;gap:9px}
+.sforma{border-left:1px solid var(--linha);display:flex;flex-direction:column;gap:14px}
+.sitem{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr);gap:9px;align-items:center;padding:6px;border:1px solid var(--linha);border-radius:10px;background:var(--sup2);cursor:pointer;text-align:left}
+.sitem:hover{border-color:var(--linha2)}
+.sitem.on{border-color:var(--roxo);box-shadow:0 0 0 1px var(--roxo)}
+.sitem.arrastada{opacity:.4}.sitem.alvo{box-shadow:inset 0 2px 0 var(--roxo)}
+.sitem .sft{width:52px;aspect-ratio:9/16;border-radius:6px;background:#0c0a10 center/cover;display:grid;place-items:center;color:var(--fraco);font-size:18px}
+.sitem.sem .sft{border:1.5px dashed var(--linha2)}
+.sitem .snum{font:700 13px var(--tit)}
+.sitem small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mut);font-size:11px;line-height:1.35}
+.sitem .smini{display:flex;gap:1px;margin-top:2px}
+.sitem .smini button{border:0;background:none;color:var(--fraco);width:23px;height:22px;border-radius:6px;font-size:12px;cursor:pointer}
+.sitem .smini button:hover:not(:disabled){background:var(--sup3);color:var(--txt)}.sitem .smini button:disabled{opacity:.3}
+.smeio{display:flex;flex-direction:column;align-items:center;gap:10px}
+.spalco{position:relative;height:min(62vh,640px);aspect-ratio:9/16;max-width:100%;border-radius:18px;overflow:hidden;background:#0c0a10;border:1px solid var(--linha2);touch-action:none;user-select:none}
+.spalco img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.spalco.arrasta{cursor:ns-resize}
+.spalco .sbloco{position:absolute;left:3%;right:3%;border:1.5px dashed transparent;border-radius:8px;cursor:ns-resize;transition:border-color .12s}
+.spalco:hover .sbloco,.spalco.arrasta .sbloco{border-color:rgba(255,255,255,.55)}
+.spalco svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.spalco .scanto{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--roxo);border:2px solid #fff;cursor:move;z-index:2}
+.savisos{color:#fcd34d;font-size:12.5px;text-align:center;min-height:18px}
+.scampo{display:flex;flex-direction:column;gap:6px}
+.scampo>label,.scampo>.l{font:600 13px var(--tit)}
+.scampo textarea{width:100%;resize:vertical;padding:9px 11px;line-height:1.4}
+.scampo select{width:100%}
+.sfaixa{display:flex;align-items:center;gap:9px}.sfaixa input{flex:1;min-width:0}.sfaixa .v{min-width:46px;text-align:right;color:var(--mut);font-size:12.5px;font-variant-numeric:tabular-nums}
+.sfaixa button{font-size:11.5px;padding:3px 8px}
+.stodos{border-top:1px solid var(--linha);padding-top:14px;display:flex;flex-direction:column;gap:14px}
+.stodos h3,.sforma h3{margin:0;font:700 14px var(--tit)}
+.spr{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.spr img{width:30px;height:54px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--linha2)}
+.srodape{display:flex;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid var(--linha);flex-wrap:wrap}
+.srodape .sp{flex:1}.srodape #sResumo{color:var(--mut);font-size:13px}.srodape .err{color:#fca5a5}
+.scomeco{padding:22px;overflow:auto;display:flex;flex-direction:column;gap:18px;width:min(680px,100%);margin:0 auto}
+.scomeco textarea{width:100%;min-height:96px;font:12px ui-monospace,Consolas,monospace}
+.scomeco[hidden],.sgrid[hidden]{display:none}
+.stag{display:inline-block;background:var(--roxo-s);color:var(--roxo-c);border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:700}
+.sprompt{white-space:pre-wrap;font-size:12px;color:var(--mut);background:var(--sup2);border:1px solid var(--linha);border-radius:8px;padding:9px 11px;margin:6px 0;max-height:150px;overflow:auto}
+@media(max-width:900px){.sgrid{grid-template-columns:1fr;overflow:auto}.sgrid>div{overflow:visible}.stira{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--linha)}.sitem{min-width:150px}.sforma{border-left:0;border-top:1px solid var(--linha)}}
+</style>
+<script>
+// ===================== 2.10: slideshow (fotos paradas com texto, em vídeo e em imagens de carrossel) =====================
+const SL={video:null,d:null,i:0,avatar:'',cantos:false,info:null,pedido:0,rodando:false,pend:false,tSalva:null,tPrev:null,salvando:null,meta:null,arr:null};
+const EXTF=/\.(jpe?g|png|webp)$/i,S_ICO='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="16" rx="2"/><path d="M8 2h11a2 2 0 0 1 2 2v13"/><path d="m3 17 4-4 9 8"/></svg>';
+const S_SOM=[['@sala','Som de ambiente, quase mudo (como nos exemplos)'],['@nenhuma','Sem som']];
+const sJ=document.createElement('div');sJ.className='janela';sJ.id='sJanela';sJ.setAttribute('aria-hidden','true');
+sJ.innerHTML=`<div class="folha sfolha" role="dialog" aria-labelledby="sTitulo">
+ <div class="folha-h"><h2 id="sTitulo">Novo slideshow</h2><span id="sCod"></span><span class="sp"></span><select id="sAv" aria-label="Avatar deste slideshow"></select><button class="btn fantasma" id="sFechar">Fechar</button></div>
+ <div class="scomeco" id="sComeco">
+  <div class="nbloco"><label for="sNome">Nome <em>(opcional)</em></label><input type="text" id="sNome" maxlength="60" placeholder="Fica com o próximo número (001, 002…)"></div>
+  <div class="ndrop" id="sDrop" role="button" tabindex="0"><div class="ntx"><b>Arraste as fotos para cá</b><span>ou clique para escolher. Entram na ordem dos números do nome.</span></div><small>JPG, PNG ou WEBP · em pé, 9:16</small></div>
+  <div class="nbloco"><label for="sLote">Ou cole o lote do Banco de Copies <em>(já traz os textos; as fotos você põe depois)</em></label><textarea id="sLote" placeholder='{"codigo":"NM06·S0","estilo":"w","imagens":[…]}' spellcheck="false"></textarea><div><button class="btn pri" id="sLoteBtn">Criar com este lote</button></div></div>
+ </div>
+ <div class="sgrid" id="sGrid" hidden>
+  <div class="stira" id="sTira"></div>
+  <div class="smeio"><div class="spalco" id="sPalco"><img id="sImg" alt="Prévia do slide"><svg id="sSvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div class="sbloco" id="sBloco" title="Arraste para subir ou descer o texto"></div><div id="sCantos"></div></div><div class="savisos" id="sAvisos" role="status"></div></div>
+  <div class="sforma" id="sForma"></div>
+ </div>
+ <div class="srodape" id="sRodape" hidden><span id="sResumo"></span><span class="sp"></span><button class="btn" id="sCarr">Abrir imagens do carrossel</button><button class="btn g pri" id="sMontar">Montar vídeo</button></div>
+ <input type="file" id="sInFotos" multiple accept=".jpg,.jpeg,.png,.webp,image/*" hidden><input type="file" id="sInUma" accept=".jpg,.jpeg,.png,.webp,image/*" hidden><input type="file" id="sInPrint" accept=".jpg,.jpeg,.png,.webp,image/*" hidden>
+</div>`;document.body.appendChild(sJ);
+const sUrl=f=>`/midia/slide/${encodeURIComponent(SL.video)}/${encodeURIComponent(f)}`;
+const sAt=()=>SL.d&&SL.d.slides[SL.i];
+const sNovoSlide=x=>({foto:'',tipo:'',texto:'',caixa:'',y:null,tamanho:null,segundos:null,print:'',tela:null,prompt:'',qual_print:'',...x});
+const sErro=(t,x)=>dlg(t,{texto:x||'',cancelar:null});
+
+async function sAbrir(n){
+ Object.assign(SL,{video:null,d:null,i:0,cantos:false,info:null,avatar:avDe(PASTA)?PASTA:''});
+ if(n){const r=await api('/api/slideshow?video='+encodeURIComponent(n));if(!r.ok){sErro(r.erro||'Não consegui abrir.');return}SL.video=r.video;SL.d=r.dados;SL.avatar=r.avatar;SL.meta=r}
+ $('sNome').value='';$('sLote').value='';sJ.classList.add('on');sJ.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';sTudo()}
+async function sFecha(){await sSalvaJa();audio.pause();document.querySelectorAll('.ouvir').forEach(b=>b.textContent='▶');sJ.classList.remove('on');sJ.setAttribute('aria-hidden','true');if(!document.querySelector('.janela.on'))document.body.style.overflow='';assinatura='';carregar()}
+async function sCria(corpo){const r=await api('/api/slideshow/novo',{nome:$('sNome').value.trim(),avatar:SL.avatar,...corpo});if(!r.ok){sErro('Não consegui criar o slideshow',r.erro);return false}
+ const x=await api('/api/slideshow?video='+encodeURIComponent(r.video));if(!x.ok)return false;SL.video=x.video;SL.d=x.dados;SL.meta=x;SL.i=0;return true}
+
+function sSalva(){clearTimeout(SL.tSalva);SL.tSalva=setTimeout(sSalvaJa,450)}
+async function sSalvaJa(){clearTimeout(SL.tSalva);if(!SL.video||!SL.d)return true;const r=await api('/api/slideshow/salvar',{video:SL.video,dados:SL.d});
+ if(!r.ok){$('sResumo').textContent=r.erro||'Não consegui salvar.';$('sResumo').classList.add('err');return false}$('sResumo').classList.remove('err');return true}
+// a prévia é o próprio desenho do vídeo pronto: um pedido por vez, sempre com o estado mais novo
+async function sPrevia(){if(!SL.d||!SL.d.slides.length)return;if(SL.rodando){SL.pend=true;return}SL.rodando=true;const i=SL.i,v=SL.video;
+ const r=await api('/api/slideshow/previa',{video:v,indice:i,dados:SL.d});SL.rodando=false;
+ if(SL.video===v&&SL.i===i&&r.ok){SL.info=r;$('sImg').src=r.imagem;sSobre();sAjustes()}
+ else if(SL.video===v&&SL.i===i&&!r.ok)$('sAvisos').textContent=r.erro||'Não consegui desenhar a prévia.';
+ if(SL.pend){SL.pend=false;sPrevia()}}
+function sMudou(tira){sSalva();if(tira)sTira();sRodape();clearTimeout(SL.tPrev);SL.tPrev=setTimeout(sPrevia,60)}
+
+function sTudo(){const tem=!!SL.video;$('sComeco').hidden=tem;$('sGrid').hidden=!tem;$('sRodape').hidden=!tem;$('sTitulo').textContent=tem?'Slideshow · '+SL.video:'Novo slideshow';
+ $('sCod').innerHTML=tem&&SL.d.codigo?`<span class="stag">${esc(SL.d.codigo)}</span>`:'';
+ $('sAv').innerHTML='<option value="">Sem avatar</option>'+ordenaAv(S.avatares||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join('');$('sAv').value=SL.avatar||'';
+ if(!tem)return;SL.i=Math.max(0,Math.min(SL.i,SL.d.slides.length-1));sTira();sForma();sRodape();
+ if(SL.d.slides.length)sPrevia();else{$('sImg').removeAttribute('src');SL.info=null;sSobre()}}
+function sTira(){$('sTira').innerHTML=SL.d.slides.map((s,i)=>`<div class="sitem ${i===SL.i?'on':''} ${s.foto?'':'sem'}" data-i="${i}" draggable="true" role="button" tabindex="0" aria-label="Slide ${i+1}">
+  <span class="sft" ${s.foto?`style="background-image:url('${esc(sUrl(s.foto))}')"`:'title="Clique para escolher a foto"'}>${s.foto?'':'＋'}</span>
+  <div><span class="snum">${i+1}</span><small>${esc(s.texto||'sem texto')}</small><span class="smini"><button data-sm="-1" ${i?'':'disabled'} title="Subir" aria-label="Subir">↑</button><button data-sm="1" ${i<SL.d.slides.length-1?'':'disabled'} title="Descer" aria-label="Descer">↓</button><button data-sx="1" title="Tirar este slide" aria-label="Tirar este slide">✕</button></span></div></div>`).join('')+'<button class="btn" id="sMais">＋ Fotos</button>'}
+function sRodape(){const L=SL.d.slides,t=L.reduce((a,s)=>a+(+(s.segundos||SL.d.segundos)),0),sem=L.filter(s=>!s.foto).length;
+ $('sResumo').textContent=L.length?`${L.length} slide${L.length>1?'s':''} · ${num(t.toFixed(1))} s${sem?` · falta${sem>1?'m':''} ${sem} foto${sem>1?'s':''}`:''}`:'Nenhuma foto ainda';
+ $('sMontar').disabled=!L.length||!!sem;$('sCarr').hidden=!(SL.meta&&SL.meta.carrossel)}
+function sForma(){const s=sAt(),d=SL.d,op=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('');
+ const um=s?`<h3>Slide ${SL.i+1}</h3>
+  <div class="scampo"><label for="sTx">Texto</label><textarea id="sTx" data-s="texto" rows="4" placeholder="Cada linha aqui é uma linha no vídeo. Pode usar emoji 👉">${esc(s.texto)}</textarea></div>
+  <div class="scampo"><label for="sCx">Caixinha branca <em style="font-style:normal;color:var(--fraco);font-weight:400">(comentário sobre o app)</em></label><textarea id="sCx" data-s="caixa" rows="2" placeholder="Só na foto do app">${esc(s.caixa)}</textarea></div>
+  <div class="scampo"><label for="sTipo">O que tem na foto</label><select id="sTipo" data-s="tipo"><option value="">Escolher sozinho</option>${op(SL.meta.tipos,s.tipo)}</select></div>
+  ${s.tipo==='app'||s.print?`<div class="scampo"><span class="l">Tela do app no celular</span><div class="spr">${s.print?`<img src="${esc(sUrl(s.print))}" alt="Print do app">`:''}<button class="btn p" id="sPr">${s.print?'Trocar print':'Escolher o print'}</button>${s.print?`<button class="btn p ${SL.cantos?'pri':''}" id="sCt">Ajustar os 4 cantos</button><button class="btn p fantasma" id="sPrX">Tirar</button>`:''}</div>${s.qual_print?`<small style="color:var(--mut)">Print pedido: ${esc(s.qual_print)}</small>`:''}</div>`:''}
+  <div class="scampo"><label for="sY">Altura do texto</label><div class="sfaixa"><input type="range" id="sY" min="5" max="92" step="0.5"><span class="v" id="sYv"></span><button class="btn p fantasma" id="sYa" title="O programa escolhe um lugar livre da foto">Sozinho</button></div></div>
+  <div class="scampo"><label for="sTm">Tamanho do texto</label><div class="sfaixa"><input type="range" id="sTm" min="30" max="110" step="1"><span class="v" id="sTmv"></span><button class="btn p fantasma" id="sTma" title="Volta ao tamanho de todos os slides">Igual</button></div></div>
+  <div class="scampo"><label for="sSg">Tempo deste slide</label><div class="sfaixa"><input type="range" id="sSg" min="1" max="12" step="0.1"><span class="v" id="sSgv"></span><button class="btn p fantasma" id="sSga" title="Volta ao tempo de todos os slides">Igual</button></div></div>
+  <div class="spr"><button class="btn p" id="sFt">${s.foto?'Trocar a foto':'Escolher a foto'}</button></div>
+  ${s.prompt?`<details><summary style="cursor:pointer;color:var(--mut);font-size:13px">Prompt desta foto</summary><div class="sprompt">${esc(s.prompt)}</div><button class="btn p" data-copia="prompt">Copiar prompt</button></details>`:''}`:'<p style="color:var(--mut);margin:0">Adicione as fotos para começar.</p>';
+ $('sForma').innerHTML=um+`<div class="stodos"><h3>Todos os slides</h3>
+  <div class="scampo"><span class="l">Estilo do texto</span><select id="sEst" data-g="estilo">${op(SL.meta.estilos,d.estilo)}</select></div>
+  <div class="scampo"><label for="sFn">Fonte</label><select id="sFn" data-g="fonte">${SL.meta.fontes.map(f=>`<option ${f===d.fonte?'selected':''}>${esc(f)}</option>`).join('')}</select></div>
+  <div class="scampo"><label for="sGt">Tamanho</label><div class="sfaixa"><input type="range" id="sGt" data-g="tamanho" min="36" max="100" step="1" value="${d.tamanho}"><span class="v">${d.tamanho}</span></div></div>
+  <div class="scampo"><label for="sGs">Tempo de cada foto</label><div class="sfaixa"><input type="range" id="sGs" data-g="segundos" min="1.5" max="10" step="0.1" value="${d.segundos}"><span class="v">${num(d.segundos)} s</span></div></div>
+  <div class="scampo"><label for="sMus">Som</label><div class="mus"><select id="sMus" data-g="musica">${S_SOM.map(([k,t])=>`<option value="${k}" ${k===d.musica?'selected':''}>${t}</option>`).join('')}<optgroup label="Trilhas do programa">${(S.trilhas||[]).map(t=>`<option value="${esc(t.id)}" ${t.id===d.musica?'selected':''}>${esc(t.nome)}</option>`).join('')}</optgroup>${(S.musicas||[]).length?`<optgroup label="Suas músicas">${S.musicas.map(m=>`<option value="${esc(m)}" ${m===d.musica?'selected':''}>${esc(m)}</option>`).join('')}</optgroup>`:''}</select><button class="btn p ouvir" id="sOuvir" data-de="#sMus" title="Ouvir" aria-label="Ouvir">▶</button></div></div>
+  <div class="scampo" id="sVolB"><label for="sVol">Volume da música</label><div class="sfaixa"><input type="range" id="sVol" data-g="volume" min="-34" max="-10" step="1" value="${d.volume}"><span class="v">${d.volume} dB</span></div></div>
+  <div class="scampo"><label for="sLeg">Legenda do post <em style="font-style:normal;color:var(--fraco);font-weight:400">(não aparece no vídeo)</em></label><textarea id="sLeg" data-g="legenda_post" rows="2">${esc(d.legenda_post)}</textarea><div><button class="btn p" data-copia="legenda">Copiar legenda</button></div></div></div>`;
+ sSom();sAjustes()}
+function sSom(){const f=['@sala','@nenhuma'].includes(SL.d.musica);$('sVolB').style.display=f?'none':'';$('sOuvir').style.display=f?'none':''}
+function sAjustes(){const s=sAt();if(!s||!$('sY'))return;const d=SL.d,y=s.y??(SL.info&&SL.info.y)??40,t=s.tamanho??Math.round(d.tamanho*(s.caixa.trim()?0.87:1)),g=s.segundos??d.segundos;
+ if(document.activeElement!==$('sY'))$('sY').value=y;$('sYv').textContent=s.y==null?'auto':num((+s.y).toFixed(1))+'%';if(document.activeElement!==$('sTm'))$('sTm').value=t;$('sTmv').textContent=Math.round(t);
+ if(document.activeElement!==$('sSg'))$('sSg').value=g;$('sSgv').textContent=num((+g).toFixed(1))+' s';
+ $('sYa').disabled=s.y==null;$('sTma').disabled=s.tamanho==null;$('sSga').disabled=s.segundos==null}
+function sSobre(){const f=SL.info||{},b=f.bloco,s=sAt(),t=SL.cantos&&s&&s.print?(s.tela||f.tela||[[.33,.4],[.67,.4],[.67,.8],[.33,.8]]):null;
+ $('sBloco').style.display=b&&!t?'':'none';if(b){$('sBloco').style.top=b[0]+'%';$('sBloco').style.height=(b[1]-b[0])+'%'}
+ $('sSvg').innerHTML=t?`<polygon points="${t.map(p=>`${p[0]*100},${p[1]*100}`).join(' ')}" fill="none" stroke="#a78bfa" stroke-width="2" vector-effect="non-scaling-stroke"/>`:'';
+ $('sCantos').innerHTML=t?t.map((p,i)=>`<span class="scanto" data-k="${i}" style="left:${p[0]*100}%;top:${p[1]*100}%"></span>`).join(''):'';
+ $('sAvisos').textContent=(f.avisos||[]).length?'⚠ '+f.avisos.join(' · '):SL.cantos&&t?'Arraste os 4 pontos até os cantos da tela do celular.':''}
+function sEscolhe(i){SL.i=i;SL.cantos=false;SL.info=null;sTira();sForma();sSobre();sPrevia()}
+
+// ---- fotos
+function sEnvia(f,tipo){return fetch('/api/slideshow/foto',{method:'POST',headers:{'X-Video':encodeURIComponent(SL.video),'X-Nome':encodeURIComponent(f.name),'X-Tipo':tipo||'foto'},body:f}).then(r=>r.json()).catch(()=>({ok:false,erro:'não consegui enviar'}))}
+async function sFotos(fs,alvo){fs=[...fs].filter(f=>EXTF.test(f.name)).sort(cmpNome);if(!fs.length){sErro('Nenhuma foto aí','Use JPG, PNG ou WEBP.');return}
+ if(!SL.video&&!await sCria({}))return;sTudo();$('sResumo').textContent='Enviando as fotos…';let erro='',primeiro=null;
+ for(const f of fs){const r=await sEnvia(f);if(!r.ok){erro=`${f.name}: ${r.erro}`;break}
+  let i=alvo!=null?alvo:SL.d.slides.findIndex(s=>!s.foto);
+  if(i<0){if(SL.d.slides.length>=35){erro='O limite é de 35 slides.';break}SL.d.slides.push(sNovoSlide({}));i=SL.d.slides.length-1}
+  Object.assign(SL.d.slides[i],{foto:r.foto,tela:null});primeiro=primeiro??i;alvo=null}
+ if(primeiro!=null)SL.i=primeiro;SL.info=null;await sSalvaJa();sTudo();if(erro)sErro('Uma foto não entrou',erro)}
+async function sPrint(f){if(!f)return;const r=await sEnvia(f,'print');if(!r.ok){sErro('Não consegui usar esse print',r.erro);return}const s=sAt();s.print=r.foto;s.tipo='app';s.tela=null;sForma();sMudou()}
+let sAlvo=null;const sPede=i=>{sAlvo=i;$('sInUma').click()};
+$('sInFotos').onchange=e=>{const f=[...e.target.files];e.target.value='';sFotos(f)};
+$('sInUma').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)sFotos(f,sAlvo)};
+$('sInPrint').onchange=e=>{const f=e.target.files[0];e.target.value='';sPrint(f)};
+$('sDrop').onclick=()=>$('sInFotos').click();$('sDrop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('sInFotos').click()}};
+$('sLoteBtn').onclick=async()=>{const t=$('sLote').value.trim();if(!t){$('sLote').focus();return}if(await sCria({lote:t}))sTudo()};
+sJ.addEventListener('dragover',e=>{if(temArquivo(e)){e.preventDefault();e.stopPropagation()}});
+['dragenter','dragleave'].forEach(k=>sJ.addEventListener(k,e=>{if(temArquivo(e))e.stopPropagation()}));
+sJ.addEventListener('drop',e=>{if(!temArquivo(e))return;e.preventDefault();e.stopPropagation();const it=e.target.closest('.sitem');sFotos(e.dataTransfer.files,it?+it.dataset.i:null)});
+
+// ---- tira de slides
+$('sTira').addEventListener('click',async e=>{if(e.target.closest('#sMais')){$('sInFotos').click();return}const c=e.target.closest('.sitem');if(!c)return;const i=+c.dataset.i,L=SL.d.slides;
+ const m=e.target.closest('[data-sm]');if(m){const j=i+(+m.dataset.sm);[L[i],L[j]]=[L[j],L[i]];sSalva();sEscolhe(j);return}
+ if(e.target.closest('[data-sx]')){if((L[i].texto||L[i].foto)&&!await dlg(`Tirar o slide ${i+1}?`,{ok:'Tirar',perigo:true}))return;L.splice(i,1);SL.i=Math.min(SL.i,Math.max(0,L.length-1));SL.info=null;sSalva();sTudo();return}
+ if(i!==SL.i)sEscolhe(i);if(!L[i].foto&&e.target.closest('.sft'))sPede(i)});
+$('sTira').addEventListener('keydown',e=>{const c=e.target.classList.contains('sitem')&&e.target;if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sEscolhe(+c.dataset.i)}});
+$('sTira').addEventListener('dragstart',e=>{const c=e.target.closest('.sitem');if(!c)return;SL.arr=+c.dataset.i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','slide');c.classList.add('arrastada')});
+$('sTira').addEventListener('dragover',e=>{const c=e.target.closest('.sitem');if(SL.arr===null||!c)return;e.preventDefault();$('sTira').querySelectorAll('.alvo').forEach(x=>x.classList.remove('alvo'));c.classList.add('alvo')});
+$('sTira').addEventListener('drop',e=>{const c=e.target.closest('.sitem');if(SL.arr===null||!c)return;e.preventDefault();e.stopPropagation();const L=SL.d.slides,de=SL.arr;let p=+c.dataset.i;SL.arr=null;const [x]=L.splice(de,1);L.splice(p,0,x);sSalva();sEscolhe(p)});
+$('sTira').addEventListener('dragend',()=>{SL.arr=null;$('sTira').querySelectorAll('.alvo,.arrastada').forEach(x=>x.classList.remove('alvo','arrastada'))});
+
+// ---- formulário
+$('sForma').addEventListener('input',e=>{const el=e.target,s=sAt(),g=el.dataset.g,k=el.dataset.s;
+ if(g){SL.d[g]=el.type==='range'?+el.value:el.value;const v=el.parentElement.querySelector('.v');if(el.type==='range'&&v)v.textContent=g==='segundos'?num(el.value)+' s':g==='volume'?el.value+' dB':el.value;
+  if(g==='musica'){sSom();audio.pause()}if(g==='legenda_post'||g==='musica'||g==='volume'){sSalva();return}if(g==='segundos'){sAjustes();sSalva();sRodape();return}sMudou();return}
+ if(!s)return;if(k){s[k]=el.value;if(k==='tipo'){sForma();$('sTipo').focus()}sMudou(k==='texto');return}
+ if(el.id==='sY'){s.y=+el.value;sAjustes();sMudou()}if(el.id==='sTm'){s.tamanho=+el.value;sAjustes();sMudou()}if(el.id==='sSg'){s.segundos=+el.value;sAjustes();sSalva();sRodape()}});
+$('sForma').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const s=sAt();
+ if(b.dataset.copia){const t=b.dataset.copia==='legenda'?SL.d.legenda_post:s.prompt;try{await navigator.clipboard.writeText(t);const o=b.textContent;b.textContent='Copiado ✓';setTimeout(()=>b.textContent=o,1400)}catch(_){sErro('Não consegui copiar','Selecione o texto e use Ctrl+C.')}return}
+ if(b.id==='sFt')sPede(SL.i);if(b.id==='sPr')$('sInPrint').click();
+ if(b.id==='sPrX'){s.print='';s.tela=null;SL.cantos=false;sForma();sMudou()}
+ if(b.id==='sCt'){SL.cantos=!SL.cantos;sForma();sSobre()}
+ if(b.id==='sYa'){s.y=null;sMudou()}if(b.id==='sTma'){s.tamanho=null;sAjustes();sMudou()}if(b.id==='sSga'){s.segundos=null;sAjustes();sSalva();sRodape()}});
+
+// ---- arrastar o texto e os cantos da tela em cima da prévia
+let sArr=null;
+$('sPalco').addEventListener('pointerdown',e=>{const s=sAt();if(!s)return;const k=e.target.closest('.scanto'),b=e.target.closest('#sBloco');if(!k&&!b)return;e.preventDefault();$('sPalco').setPointerCapture(e.pointerId);
+ if(k){s.tela=(s.tela||SL.info&&SL.info.tela||[[.33,.4],[.67,.4],[.67,.8],[.33,.8]]).map(p=>[...p]);sArr={k:+k.dataset.k}}
+ else{sArr={y0:e.clientY,ini:(SL.info.bloco[0]+SL.info.bloco[1])/2};$('sPalco').classList.add('arrasta')}});
+$('sPalco').addEventListener('pointermove',e=>{if(!sArr)return;const s=sAt(),r=$('sPalco').getBoundingClientRect();
+ if('k' in sArr){s.tela[sArr.k]=[Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))];sSobre();return}
+ s.y=Math.max(5,Math.min(95,Math.round((sArr.ini+(e.clientY-sArr.y0)/r.height*100)*2)/2));sAjustes();sMudou()});
+['pointerup','pointercancel'].forEach(t=>$('sPalco').addEventListener(t,()=>{if(!sArr)return;sArr=null;$('sPalco').classList.remove('arrasta');sMudou()}));
+
+// ---- janela
+$('sAv').onchange=async()=>{SL.avatar=$('sAv').value;if(!SL.video)return;const r=await api('/api/video-avatar',{videos:[SL.video],avatar:SL.avatar});if(!r.ok||(r.presos||[]).length)sErro('Não consegui mudar o avatar',r.erro||'Este slideshow está na fila. Espere terminar.')};
+$('sFechar').onclick=sFecha;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sJ.classList.contains('on')&&!$('dlg').classList.contains('on'))sFecha()});
+$('sCarr').onclick=()=>api('/api/abrir',{alvo:'carrossel',video:SL.video});
+$('sMontar').onclick=async()=>{const n=SL.video,semPrint=SL.d.slides.map((s,i)=>s.tipo==='app'&&!s.print?i+1:0).filter(Boolean);
+ if(semPrint.length&&!await dlg(`Falta o print do app no slide ${semPrint.join(', ')}`,{texto:'A tela do celular vai sair como está na foto. Montar assim mesmo?',ok:'Montar assim'}))return;
+ if(!await sSalvaJa())return;const r=await api('/api/editar',{videos:[n]});if(!r.ok){sErro('Não consegui montar',r.erro);return}if(!(r.adicionados||[]).length){sErro('Este slideshow já está na fila','Espere terminar.');return}
+ await sFecha();irVideo(n);aviso(`Montando o slideshow ${n}. Leva menos de um minuto.`);avisoSome(5000)};
+
+// ---- cartões da lista
+const _partes210=partes;partes=function(p){if(!p.slideshow)return _partes210(p);const s=p.slideshow,ocup=p.status==='editando'||p.status==='na fila';
+ const midia=p.final&&!ocup?`<video src="${esc(p.final)}" controls preload="none" ${p.mini?`poster="${esc(p.mini)}"`:''}></video>`:p.status==='editando'?`<div class="ph"><div><div class="gira g"></div>${esc(p.etapa||'Montando…')}</div></div>`
+  :p.status!=='na fila'&&p.mini?`<div class="orig"><img src="${esc(p.mini)}" alt="" style="width:100%;aspect-ratio:9/16;object-fit:cover;display:block"><span class="orig-tag">Slideshow · ainda não montado</span></div>`:`<div class="ph">${p.status==='na fila'?'Na fila. Já já começa.':'Slideshow sem fotos ainda'}</div>`;
+ const metaHTML=`<span class="stag">Slideshow</span> ${s.fotos<s.slides?`${s.fotos} de ${s.slides} fotos`:`${s.slides} foto${s.slides===1?'':'s'}`}${p.duracao&&p.status==='pronto'?` · ${num(p.duracao)} s`:''}${p.editado_em&&p.status==='pronto'?` · ${esc(p.editado_em)}`:''}`;
+ const corpo=`<div class="corpo"><div class="meta">${metaHTML}</div>${s.texto?`<div class="dica" style="margin:0">${esc(s.texto)}</div>`:''}
+  ${p.erro?`<div class="e">${esc(p.erro)}</div>`:''}${(p.avisos||[]).map(a=>`<div class="w">⚠ ${esc(a)}</div>`).join('')}
+  ${(S.avatares||[]).length?`<div class="campo"><label>Pasta do avatar</label><select class="avsel" data-n="${esc(p.nome)}" ${ocup?'disabled':''}><option value="">Sem pasta</option>${S.avatares.map(a=>`<option value="${esc(a.id)}" ${p.avatar===a.id?'selected':''}>${esc(a.nome)}</option>`).join('')}</select></div>`:''}
+  <div class="acoes"><button class="btn p pri" data-ss="abrir" ${ocup?'disabled':''}>Abrir slideshow</button>${s.carrossel&&!ocup?'<button class="btn p" data-ss="carrossel" title="As mesmas fotos, com o texto, para postar como carrossel">Imagens do carrossel</button>':''}${p.final&&!ocup?'<button class="btn p fantasma" data-a="final">Abrir pronto</button>':''}<span style="flex:1"></span><button class="btn p fantasma perigo" data-a="remover" ${ocup?'disabled':''}>Remover</button></div></div>`;
+ return {ocup,midia,corpo,metaHTML}};
+$('grade').addEventListener('click',e=>{const b=e.target.closest('[data-ss]');if(!b)return;const n=b.closest('.card').dataset.n;if(b.dataset.ss==='abrir')sAbrir(n);else api('/api/abrir',{alvo:'carrossel',video:n})});
+
+// ---- como chegar aqui
+const sLado=document.createElement('button');sLado.className='btn';sLado.id='ladoSlide';sLado.title='Fotos paradas com texto, em vídeo e em carrossel';sLado.innerHTML=S_ICO+'<span class="rot">Novo slideshow</span>';$('ladoAdd').after(sLado);sLado.onclick=()=>{if(ABA!=='e')irAba('e');sAbrir()};
+const _pf210=palFontes;palFontes=function(){const A=_pf210();A.splice(1,0,{g:'Ações',t:'Novo slideshow',s:'Fotos paradas com texto, em vídeo e em carrossel',f:()=>sLado.onclick(),ic:icT('▤'),tipo:'',busca:semAcento('acoes novo slideshow fotos carrossel texto imagens')});return A};
+</script>
 </body>
 </html>

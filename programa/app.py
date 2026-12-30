@@ -21,9 +21,10 @@ sys.path.insert(0, BASE)
 import editor   # noqa: E402
 import trilhas  # noqa: E402
 import atualizador  # noqa: E402
+import slideshow  # noqa: E402
 
 NOME_APP = "GW Apps Edition Videos"
-VERSAO = "2.9"
+VERSAO = "2.10"
 PORTA = int(os.environ.get("GW_PORTA", "8790"))
 # BASE = arquivos do programa (no aplicativo instalado é só leitura).
 # DADOS = ajustes, estado, prévias e avatares de quem usa. Rodando pela pasta (iniciadores .bat/.command)
@@ -586,7 +587,10 @@ def limpar_postados():
             fin, pasta = localizar_final(n), pasta_video(n)
             pronto = fin if os.path.isfile(fin) else None
             # sem o pronto, leva as cenas: nada se perde
-            cenas = editor.listar_cenas(pasta) if pasta and (cfg["limpeza"]["cenas_drive"] or not pronto) else []
+            cenas = []
+            if pasta and (cfg["limpeza"]["cenas_drive"] or not pronto):
+                cenas = (slideshow.imagens_prontas(pasta) or slideshow.fotos_originais(pasta)) if slideshow.eh_slideshow(pasta) \
+                    else editor.listar_cenas(pasta)
             av = avatar_por_id(e.get("avatar"))
             destino = os.path.join(g["pasta"], av["pasta"]) if av else g["pasta"]
         try:
@@ -851,9 +855,11 @@ def lista_videos():
     nomes = [d for d in os.listdir(r) if os.path.isdir(os.path.join(r, d)) and not d.startswith(("_", "."))]
     for d in sorted(nomes, key=_ordem):
         p = os.path.join(r, d)
-        cenas = editor.listar_cenas(p)
-        if not cenas and not na_fila("editar", d) and not na_fila("silencio", d):
+        sl = _lido(os.path.join(p, slideshow.ARQ), lambda _: slideshow.ler(p)) if slideshow.eh_slideshow(p) else None
+        cenas = [] if sl else editor.listar_cenas(p)
+        if not cenas and not sl and not na_fila("editar", d) and not na_fila("silencio", d):
             continue
+        fotos = [x for x in (slideshow.caminho_foto(p, s["foto"]) for s in sl["slides"]) if x] if sl else []
         fin = localizar_final(d)
         e = estado.get(d, {})
         st = e.get("status", "novo")
@@ -874,7 +880,10 @@ def lista_videos():
                 ano = time.localtime(os.path.getmtime(fin)).tm_year if os.path.isfile(fin) else time.localtime().tm_year
                 editado_data = f"{ano:04d}-{m_data.group(2)}-{m_data.group(1)}"
         out.append({
-            "nome": d, "cenas": len(cenas), "cenas_cortadas": cortadas, "cenas_nomes": nomes_cenas,
+            "nome": d, "slideshow": {"slides": len(sl["slides"]), "fotos": len(fotos), "codigo": sl["codigo"],
+                                     "texto": sl["slides"][0]["texto"] if sl["slides"] else "",
+                                     "legenda_post": sl["legenda_post"], "carrossel": bool(slideshow.imagens_prontas(p))} if sl else None,
+            "cenas": len(cenas), "cenas_cortadas": cortadas, "cenas_nomes": nomes_cenas,
             "ordem_mudou": bool(e.get("ordem_mudou")),
             "cenas_urls": [f"/midia/cena/{quote(d)}/{quote(a)}" for a in nomes_cenas],
             "final": (f"/midia/final/{quote(d)}.mp4?t={int(os.path.getmtime(fin))}") if os.path.isfile(fin) else None,
@@ -883,13 +892,14 @@ def lista_videos():
             "editado_em": e.get("editado_em", ""), "editado_data": editado_data,
             "postado_em": e.get("postado_em", ""), "postagens": e.get("postagens", {}),
             "apagar_em": max(1, round(e["apagar_em"] - time.time())) if e.get("apagar_em") and not e.get("esperando_drive") else 0,
-            "guardando": bool(e.get("guardando")), "esperando_drive": bool(e.get("esperando_drive")), "headline": e.get("headline", ""),
+            "guardando": bool(e.get("guardando")), "esperando_drive": bool(e.get("esperando_drive")),
+            "headline": e.get("headline", "") or (" ".join(sl["slides"][0]["texto"].split()) if sl and sl["slides"] else ""),
             "musica": e.get("musica", ""), "musica_usada": e.get("musica_usada", ""),
             "cta": e.get("cta", ""), "cta_ini": e.get("cta_ini"), "cta_fim": e.get("cta_fim"), "setas": e.get("setas", []),
             "base": (f"/midia/base/{quote(d)}.mp4?t={int(os.path.getmtime(base))}") if tem_base else None,
             "dur_base": round(editor.sondar(base if tem_base else fin)["dur"], 2) if os.path.isfile(fin) else None,
             "avatar": avatar_do_video(d) or "",
-            "mini": f"/miniatura/{quote(d)}.jpg?t={int(os.path.getmtime(fin if os.path.isfile(fin) else cenas[0]))}" if (os.path.isfile(fin) or cenas) else None,
+            "mini": f"/miniatura/{quote(d)}.jpg?t={int(os.path.getmtime(fin if os.path.isfile(fin) else (cenas or fotos)[0]))}" if (os.path.isfile(fin) or cenas or fotos) else None,
         })
     return out
 
@@ -984,6 +994,17 @@ def fazer_edicao(nome, log):
     if not pasta:
         raise RuntimeError("A pasta desse vídeo não existe mais.")
     o = opcoes_da_fila.pop(nome, None) or dict(cfg["opcoes"])
+    if slideshow.eh_slideshow(pasta):
+        info = slideshow.montar(pasta, final_de(nome), log, qualidade=o.get("qualidade", "normal"))
+        with trava:
+            e = estado.setdefault(nome, {})
+            if not e.get("postagens"):
+                e.pop("postado_em", None)
+            e.update({"status": "pronto", "avisos": info["avisos"], "duracao": info["duracao"], "erro": "", "ordem_mudou": False,
+                      "editado_em": time.strftime("%d/%m %H:%M"), "editado_data": time.strftime("%Y-%m-%d"),
+                      "musica_usada": info["musica_usada"]})
+        log("Pronto.")
+        return
     cenas = editor.listar_cenas(pasta)
     so_elementos = o.pop("_so_elementos", False)
     if so_elementos and editor.base_atualizado(pasta):
@@ -1557,6 +1578,14 @@ class Painel(BaseHTTPRequestHandler):
             return self._json(r)
         if p == "/api/historico":
             return self._json({"itens": historico[-500:][::-1]})
+        if p == "/api/slideshow":
+            pasta = pasta_video((q.get("video") or [""])[0])
+            if not slideshow.eh_slideshow(pasta):
+                return self._json({"ok": False, "erro": "Slideshow não encontrado."}, 404)
+            nome = os.path.basename(pasta)
+            return self._json({"ok": True, "video": nome, "dados": slideshow.ler(pasta), "avatar": avatar_do_video(nome) or "",
+                               "estilos": slideshow.ESTILOS, "tipos": slideshow.TIPOS, "fontes": slideshow.fontes(),
+                               "carrossel": len(slideshow.imagens_prontas(pasta))})
         if p == "/api/silencio/lista":
             nome = (q.get("video") or [""])[0]
             pasta = pasta_video(nome)
@@ -1595,6 +1624,11 @@ class Painel(BaseHTTPRequestHandler):
             if not pasta:
                 return self.send_error(404)
             return self._arquivo(os.path.join(pasta, (m.group(2) or "").rstrip("/"), m.group(3)), pasta)
+        m = re.match(r"^/midia/slide/([^/]+)/([^/]+)$", p)
+        if m:
+            pasta = pasta_video(m.group(1))
+            f = slideshow.caminho_foto(pasta, m.group(2)) if pasta else ""
+            return self._arquivo(f, os.path.join(pasta, slideshow.FOTOS)) if f else self.send_error(404)
         m = re.match(r"^/midia/base/([^/]+)\.mp4$", p)
         if m:
             pasta = pasta_video(os.path.basename(m.group(1)))
@@ -1627,6 +1661,9 @@ class Painel(BaseHTTPRequestHandler):
                 return self.send_error(404)
             fin = localizar_final(n)
             cenas = editor.listar_cenas(pasta)
+            if slideshow.eh_slideshow(pasta):
+                foto = slideshow.primeira_foto(pasta)
+                cenas = [foto] if foto else []
             fonte = fin if os.path.isfile(fin) else (cenas[0] if cenas else None)
             if not fonte:
                 return self.send_error(404)
@@ -1642,8 +1679,11 @@ class Painel(BaseHTTPRequestHandler):
                                 except OSError:
                                     pass
                         try:
-                            t = min(1.0, editor.sondar(fonte)["dur"] / 3)
-                            editor.ff("-ss", f"{t:.2f}", "-i", fonte, "-frames:v", "1", "-vf", "scale=240:-2", "-q:v", "4", f)
+                            if fonte.lower().endswith(slideshow.EXT_FOTO):
+                                slideshow.miniatura(fonte, f)
+                            else:
+                                t = min(1.0, editor.sondar(fonte)["dur"] / 3)
+                                editor.ff("-ss", f"{t:.2f}", "-i", fonte, "-frames:v", "1", "-vf", "scale=240:-2", "-q:v", "4", f)
                         except Exception:
                             return self.send_error(404)    # arquivo com defeito: o painel só não mostra a miniatura
             return self._arquivo(f, PASTA_PREVIAS)
@@ -1796,6 +1836,25 @@ class Painel(BaseHTTPRequestHandler):
             os.replace(tmp, destino)
             return self._json({"ok": True, "video": video})
 
+        if p == "/api/slideshow/foto":
+            pasta = pasta_video(h("X-Video"))
+            if not slideshow.eh_slideshow(pasta):
+                return self._json({"ok": False, "erro": "Slideshow não encontrado."}, 404)
+            if int(self.headers.get("Content-Length") or 0) > 40 * 1024 * 1024:
+                return self._json({"ok": False, "erro": "Imagem grande demais (máximo 40 MB)."}, 400)
+            tmp = os.path.join(pasta, f"_envio_{random.randint(0, 10 ** 9)}")
+            try:
+                if not self._receber(tmp):
+                    return self._json({"ok": False, "erro": "O envio foi interrompido."}, 400)
+                with trava:
+                    nome = slideshow.guardar_foto(pasta, tmp, h("X-Nome"), print_=h("X-Tipo") == "print")
+            except Exception:
+                return self._json({"ok": False, "erro": "Não consegui abrir essa imagem. Use JPG, PNG ou WEBP."}, 400)
+            finally:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            return self._json({"ok": True, "foto": nome})
+
         if p == "/api/avatar/foto":
             a = avatar_por_id(h("X-Avatar"))
             if not a:
@@ -1845,6 +1904,45 @@ class Painel(BaseHTTPRequestHandler):
             return self._json({"ok": True, "id": final})
 
         d = self._corpo()
+
+        if p == "/api/slideshow/novo":
+            if movendo or not garantir_raiz():
+                return self._json({"ok": False, "erro": ERRO_RAIZ}, 409)
+            try:
+                dados = slideshow.do_banco(d["lote"]) if d.get("lote") else slideshow.normalizar(d.get("dados") or {})
+            except RuntimeError as ex:
+                return self._json({"ok": False, "erro": str(ex)}, 400)
+            with trava:
+                nome = nome_novo_video(d.get("nome") or (f"{dados['codigo'].replace('·', '')} slideshow" if dados["codigo"] else ""))
+                slideshow.gravar(os.path.join(raiz(), nome), dados)
+                e = estado.setdefault(nome, {})
+                if avatar_por_id(d.get("avatar")):
+                    e["avatar"] = d["avatar"]
+                gravar_json(ARQ_EST, estado)
+            return self._json({"ok": True, "video": nome})
+        if p == "/api/slideshow/lote":
+            try:
+                return self._json({"ok": True, "dados": slideshow.do_banco(str(d.get("lote") or ""))})
+            except RuntimeError as ex:
+                return self._json({"ok": False, "erro": str(ex)}, 400)
+        if p in ("/api/slideshow/salvar", "/api/slideshow/previa"):
+            pasta = pasta_video(d.get("video"))
+            if not slideshow.eh_slideshow(pasta):
+                return self._json({"ok": False, "erro": "Slideshow não encontrado."}, 404)
+            nome = os.path.basename(pasta)
+            if p == "/api/slideshow/salvar":
+                with trava:
+                    dados = slideshow.gravar(pasta, d.get("dados"))
+                return self._json({"ok": True, "faltando": slideshow.faltando(pasta, dados)})
+            dados = slideshow.normalizar(d.get("dados"))
+            i = int(d.get("indice") or 0)
+            if not 0 <= i < len(dados["slides"]):
+                return self._json({"ok": False, "erro": "Esse slide não existe."}, 404)
+            from io import BytesIO
+            im, info = slideshow.desenhar(pasta, dados, i)
+            buf = BytesIO()
+            im.resize((540, 960)).save(buf, "JPEG", quality=86)
+            return self._json({"ok": True, "imagem": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode(), **info})
 
         if p == "/api/headline/previa":
             pasta = pasta_video(d.get("video"))
@@ -2343,6 +2441,8 @@ class Painel(BaseHTTPRequestHandler):
                         return self._json({"ok": False, "erro": "Não achei o vídeo no Drive deste computador. Ele pode ter sido movido, "
                                                                 "ou o Google Drive está fechado."}, 404)
                     abrir_no_sistema(h["guardado"], selecionar=True)
+                elif alvo == "carrossel" and pasta_video(d.get("video")):
+                    abrir_no_sistema(os.path.join(pasta_video(d.get("video")), slideshow.CARROSSEL))
                 elif alvo == "video" and pasta_video(d.get("video")):
                     abrir_no_sistema(pasta_video(d.get("video")))
                 elif os.path.isdir(raiz()):
